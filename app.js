@@ -2,7 +2,7 @@
 
 /* ===================== Configuración ===================== */
 const STORAGE_KEY = 'metas.v1';
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 
 // Los tres pilares del árbol
 const PILLARS = [
@@ -12,7 +12,7 @@ const PILLARS = [
   { id: 'social',       name: 'Social',       icon: '🫂', color: '#e3d77e' }   // hoja al sol
 ];
 const AREAS_INICIALES = [
-  { name: 'Estudio',      pillar: 'conocimiento' },
+  { name: 'Aprendizaje',  pillar: 'conocimiento', groups: ['Universidad'] },
   { name: 'Lectura',      pillar: 'conocimiento' },
   { name: 'Ejercicio',    pillar: 'cuerpo' },
   { name: 'Alimentación', pillar: 'cuerpo' },
@@ -21,22 +21,28 @@ const AREAS_INICIALES = [
   { name: 'Novia',        pillar: 'social' }
 ];
 const AREA_ICON = {
-  'Estudio': '🎓', 'Lectura': '📚', 'Ejercicio': '🏋️', 'Alimentación': '🥗',
+  'Aprendizaje': '💡', 'Lectura': '📚', 'Ejercicio': '🏋️', 'Alimentación': '🥗',
   'Familia': '🏠', 'Amigos': '🤝', 'Novia': '❤️'
 };
 const AREA_COLORS = {
-  'Estudio': '#2563eb', 'Lectura': '#0891b2', 'Ejercicio': '#ea580c', 'Alimentación': '#16a34a',
+  'Aprendizaje': '#2563eb', 'Lectura': '#0891b2', 'Ejercicio': '#ea580c', 'Alimentación': '#16a34a',
   'Familia': '#9333ea', 'Amigos': '#ca8a04', 'Novia': '#e11d48'
 };
 const EXTRA_COLORS = ['#4f46e5', '#be185d', '#65a30d', '#0d9488', '#b45309'];
 // Qué vale una casilla según el área
 const UNIDAD = {
-  'Estudio': ['bloque de 50 min', 'bloques de 50 min'],
+  'Aprendizaje': ['bloque de 50 min', 'bloques de 50 min'],
   'Ejercicio': ['sesión', 'sesiones'],
   'Lectura': ['capítulo', 'capítulos']
 };
 // Tipo por defecto al elegir un área en el formulario
-const TIPO_POR_AREA = { 'Estudio': 'acumulada', 'Lectura': 'acumulada', 'Ejercicio': 'semanal' };
+const TIPO_POR_AREA = { 'Aprendizaje': 'acumulada', 'Lectura': 'acumulada', 'Ejercicio': 'semanal' };
+
+// Metas que se crean en Ejercicio: [nombre, sesiones por semana]
+const EJERCICIO_INICIAL = [['Correr', 3], ['Gimnasio', 4]];
+const newWeeklyGoal = ([name, total]) => ({
+  id: uid(), name, area: 'Ejercicio', group: '', requires: null, mastered: null, type: 'semanal', total, topics: []
+});
 
 const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
@@ -44,13 +50,8 @@ const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(3
 function seed() {
   return {
     version: DATA_VERSION,
-    areas: AREAS_INICIALES.map(a => ({ ...a })),
-    goals: [{
-      id: uid(), name: 'Cálculo', area: 'Estudio', group: '', requires: null, mastered: null,
-      type: 'acumulada', total: 10,
-      topics: ['Álgebra', 'Límites', 'Derivadas', 'Aplicaciones', 'Integrales']
-        .map(name => ({ id: uid(), name, mastered: null }))
-    }],
+    areas: AREAS_INICIALES.map(a => ({ ...a, groups: [...(a.groups || [])] })),
+    goals: EJERCICIO_INICIAL.map(newWeeklyGoal),
     // Registro de marcas: { id, g: metaId, t: temaId|null, d: 'AAAA-MM-DD', ts }
     log: []
   };
@@ -61,10 +62,19 @@ const isValid = d => d && Array.isArray(d.areas) && Array.isArray(d.goals) && Ar
 /** Actualiza datos antiguos (v1: áreas como texto) al formato actual sin perder marcas. */
 function migrate(d) {
   const defaultPillar = Object.fromEntries(AREAS_INICIALES.map(a => [a.name, a.pillar]));
+  const version = d.version || 1;
   d.areas = d.areas.map(a => typeof a === 'string' ? { name: a, pillar: defaultPillar[a] || 'conocimiento' } : a)
     .filter(a => a && a.name && PILLARS.some(p => p.id === a.pillar));
-  if ((d.version || 1) < 2) {
-    // Añade las áreas nuevas (Lectura, Amigos) junto a las de su pilar
+  if (version < 3) {
+    // v3: Estudio pasa a llamarse Aprendizaje
+    const est = d.areas.find(a => a.name === 'Estudio');
+    if (est && !d.areas.some(a => a.name === 'Aprendizaje')) {
+      est.name = 'Aprendizaje';
+      d.goals.forEach(g => { if (g.area === 'Estudio') g.area = 'Aprendizaje'; });
+    }
+  }
+  if (version < 3) {
+    // Añade las áreas que falten (Aprendizaje, Lectura, Amigos...) junto a las de su pilar
     AREAS_INICIALES.forEach((a, i) => {
       if (d.areas.some(x => x.name === a.name)) return;
       // Se coloca justo después del área inicial anterior de su mismo pilar
@@ -72,15 +82,29 @@ function migrate(d) {
       const idx = d.areas.map(x => prev.includes(x.name)).lastIndexOf(true);
       const firstOfPillar = d.areas.findIndex(x => x.pillar === a.pillar);
       const at = idx >= 0 ? idx + 1 : firstOfPillar >= 0 ? firstOfPillar : d.areas.length;
-      d.areas.splice(at, 0, { ...a });
+      d.areas.splice(at, 0, { ...a, groups: [...(a.groups || [])] });
     });
+  }
+  for (const a of d.areas) a.groups = Array.isArray(a.groups) ? a.groups : [];
+  if (version < 3) {
+    // v3: rama Universidad, se quita Cálculo y se añaden Correr y Gimnasio
+    const apr = d.areas.find(a => a.name === 'Aprendizaje');
+    if (apr && !apr.groups.includes('Universidad')) apr.groups.unshift('Universidad');
+    for (const c of d.goals.filter(g => g.area === 'Aprendizaje' && g.name.trim().toLowerCase() === 'cálculo')) {
+      d.goals.forEach(g => { if (g.requires === c.id) g.requires = c.requires || null; });
+      d.goals = d.goals.filter(g => g.id !== c.id);
+      d.log = d.log.filter(e => e.g !== c.id);
+    }
+    for (const item of EJERCICIO_INICIAL) {
+      if (!d.goals.some(g => g.name.trim().toLowerCase() === item[0].toLowerCase())) d.goals.push(newWeeklyGoal(item));
+    }
   }
   for (const g of d.goals) {
     g.group = g.group || '';
     g.requires = g.requires || null;
     g.mastered = g.mastered || null;
     g.topics = Array.isArray(g.topics) ? g.topics : [];
-    if (!d.areas.some(a => a.name === g.area)) d.areas.push({ name: g.area, pillar: defaultPillar[g.area] || 'conocimiento' });
+    if (!d.areas.some(a => a.name === g.area)) d.areas.push({ name: g.area, pillar: defaultPillar[g.area] || 'conocimiento', groups: [] });
   }
   d.version = DATA_VERSION;
   return d;
@@ -198,6 +222,8 @@ function goalFraction(g) {
 }
 const avg = arr => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
 const goalsInArea = name => state.goals.filter(g => g.area === name);
+/** Ramas del área: las guardadas y las que usan sus metas, sin repetir. */
+const groupsOfArea = name => [...new Set([...(areaOf(name)?.groups || []), ...goalsInArea(name).map(g => g.group).filter(Boolean)])];
 const goalsInPillar = pid => state.goals.filter(g => pillarOfArea(g.area).id === pid);
 
 /** Historial de semanas anteriores para metas semanales (más reciente primero). */
@@ -310,23 +336,24 @@ function buildTree(pid) {
   for (const area of state.areas.filter(a => a.pillar === pid)) {
     const aNode = { key: 'a:' + area.name, kind: 'area', area, children: [], goals: [] };
     root.children.push(aNode);
-    const groups = {};
     const goals = goalsInArea(area.name);
     aNode.goals = goals;
+    // Ramas: las guardadas en el área (aunque estén vacías) y las que usan sus metas
+    const groups = {};
+    for (const name of groupsOfArea(area.name)) {
+      groups[name] = { key: `r:${area.name}:${name}`, kind: 'group', area, group: name, children: [], goals: [] };
+      aNode.children.push(groups[name]);
+    }
     for (const g of goals) {
       let parent = aNode;
-      if (g.group) {
-        if (!groups[g.group]) {
-          groups[g.group] = { key: `r:${area.name}:${g.group}`, kind: 'group', area, group: g.group, children: [], goals: [] };
-          aNode.children.push(groups[g.group]);
-        }
-        parent = groups[g.group];
-        parent.goals.push(g);
-      }
+      if (g.group) { parent = groups[g.group]; parent.goals.push(g); }
       const gn = { key: 'g:' + g.id, kind: 'goal', goal: g, children: [], fallback: parent };
       goalNodes.set(g.id, gn); order.push(gn);
     }
-    if (!goals.length) aNode.children.push({ key: 'add:' + area.name, kind: 'add', area, children: [] });
+    for (const gr of Object.values(groups)) {
+      if (!gr.goals.length) gr.children.push({ key: `add:${area.name}:${gr.group}`, kind: 'add', area, group: gr.group, children: [] });
+    }
+    if (!aNode.children.length && !goals.length) aNode.children.push({ key: 'add:' + area.name, kind: 'add', area, children: [] });
   }
   // Las metas con prerrequisito cuelgan de él (si está en este pilar), así se forman cadenas
   for (const gn of order) {
@@ -348,7 +375,7 @@ function nodeInfo(n) {
     const st = !goals.length ? 'empty' : goals.every(isComplete) ? 'complete' : 'open';
     return n.kind === 'area'
       ? { state: st, f, icon: areaIcon(n.area.name), label: n.area.name, sub: goals.length ? `${pct(f)}%` : 'vacía' }
-      : { state: st, f, icon: '◆', label: n.group, sub: `${goals.filter(isComplete).length}/${goals.length}` };
+      : { state: st, f, icon: '◆', label: n.group, sub: goals.length ? `${goals.filter(isComplete).length}/${goals.length}` : 'vacía' };
   }
   if (n.kind === 'add') return { state: 'empty', f: 0, icon: '+', label: 'Añadir', sub: '' };
   const g = n.goal;
@@ -369,53 +396,111 @@ const LABEL_H = 38;   // las ramas salen por debajo del nombre del nodo
 let progAnim = null;
 
 /* ---------- Árbol de la vida (ilustración superior) ---------- */
-const CANOPY = {
-  conocimiento: { x: 78,  y: 104, branch: 'M176,170 C150,150 112,142 84,118' },
-  cuerpo:       { x: 180, y: 64,  branch: 'M180,168 C181,135 179,112 180,90' },
-  social:       { x: 282, y: 104, branch: 'M184,170 C210,150 248,142 276,118' }
-};
-// Hojas de cada copa: [dx, dy, radio, tono]
-const LEAVES = [
-  [0, 18, 24, 0], [-34, 8, 20, 0], [34, 8, 20, 0], [-22, -16, 22, 1], [22, -16, 22, 1],
-  [-42, -10, 15, 2], [42, -10, 15, 2], [0, -30, 22, 2], [-14, -36, 13, 3], [16, -38, 12, 3], [-30, 24, 12, 1], [30, 24, 12, 1]
+// Generador pseudoaleatorio con semilla: el árbol se dibuja siempre igual
+function rng(seed) {
+  return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const f1 = n => n.toFixed(1);
+
+/** Rama orgánica: forma rellena que sigue una curva Bézier y se afina de w0 a w1. */
+function limb(p, w0, w1, n = 20) {
+  const L = [], R = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    const x = u*u*u*p[0][0] + 3*u*u*t*p[1][0] + 3*u*t*t*p[2][0] + t*t*t*p[3][0];
+    const y = u*u*u*p[0][1] + 3*u*u*t*p[1][1] + 3*u*t*t*p[2][1] + t*t*t*p[3][1];
+    const dx = 3*u*u*(p[1][0]-p[0][0]) + 6*u*t*(p[2][0]-p[1][0]) + 3*t*t*(p[3][0]-p[2][0]);
+    const dy = 3*u*u*(p[1][1]-p[0][1]) + 6*u*t*(p[2][1]-p[1][1]) + 3*t*t*(p[3][1]-p[2][1]);
+    const len = Math.hypot(dx, dy) || 1;
+    const w = (w0 + (w1 - w0) * Math.pow(t, .8)) / 2;
+    L.push([x - dy / len * w, y + dx / len * w]); R.push([x + dy / len * w, y - dx / len * w]);
+  }
+  const pts = [...L, ...R.reverse()];
+  return 'M' + pts.map(q => f1(q[0]) + ',' + f1(q[1])).join(' L') + 'Z';
+}
+const curve = p => `M${p[0]} C${p[1]} ${p[2]} ${p[3]}`;
+
+// Geometría del árbol (viewBox 360 × 300)
+const TRUNK = [[180, 292], [171, 248], [190, 212], [180, 176]];
+const ROOTS = [
+  [[176, 284], [160, 290], [138, 292], [112, 298]], [[184, 284], [202, 290], [226, 292], [252, 298]],
+  [[178, 286], [170, 294], [158, 298], [148, 300]], [[183, 286], [192, 294], [204, 298], [216, 300]]
 ];
-const LEAF_TONES = ['#1d4a2b', '#2f6b3a', 'var(--pc)', '#c9dd8a'];
+const CANOPY = {
+  conocimiento: { x: 76,  y: 112, rx: 60, ry: 44, seed: 11,
+    limb: [[177, 186], [156, 166], [116, 158], [84, 128]],
+    twigs: [[[128, 160], [112, 150], [92, 150], [62, 140]], [[104, 144], [100, 128], [92, 112], [86, 98]]] },
+  cuerpo:       { x: 180, y: 70,  rx: 66, ry: 50, seed: 23,
+    limb: [[180, 182], [175, 146], [186, 118], [180, 86]],
+    twigs: [[[181, 128], [196, 114], [206, 98], [218, 80]], [[179, 112], [166, 100], [156, 86], [146, 70]]] },
+  social:       { x: 284, y: 112, rx: 60, ry: 44, seed: 37,
+    limb: [[183, 186], [204, 166], [244, 158], [276, 128]],
+    twigs: [[[232, 160], [248, 150], [268, 150], [298, 140]], [[256, 144], [260, 128], [268, 112], [274, 98]]] }
+};
+const LEAF_GREENS = ['#123222', '#1a4029', '#245433', '#2f6b3a', '#3f7f40', '#5a9a48', '#7fb257', '#a9cf5b'];
+
+/** Follaje: muchas hojas pequeñas; una parte se enciende según el progreso. */
+function foliage(c, f) {
+  const r = rng(c.seed);
+  const leaves = [];
+  for (let i = 0; i < 150; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * .92;
+    // Contorno irregular: la copa es más ancha arriba y tiene lóbulos
+    const lobe = 1 + .12 * Math.sin(a * 3 + c.seed) + .08 * Math.sin(a * 5);
+    const x = c.x + Math.cos(a) * c.rx * d * lobe;
+    const y = c.y + Math.sin(a) * c.ry * d * lobe * (Math.sin(a) > 0 ? .8 : 1);
+    const depth = r();
+    leaves.push({ x, y, rot: (a * 180 / Math.PI) + 90 + (r() - .5) * 70, sc: .85 + r() * .75, depth, rank: r(), tw: r() });
+  }
+  leaves.sort((p, q) => p.depth - q.depth);       // del fondo hacia delante
+  return leaves.map(l => {
+    const lit = l.rank < f;
+    const shade = LEAF_GREENS[Math.min(7, Math.floor(l.depth * 6 + (lit ? 2 : 0)))];
+    return `<use href="#leaf" class="${lit ? 'lit' : ''}" style="${lit ? `--tw:${f1(l.tw * 5)}s` : ''}"
+      transform="translate(${f1(l.x)} ${f1(l.y)}) rotate(${f1(l.rot)}) scale(${l.sc.toFixed(2)})"
+      fill="${lit ? 'var(--pc)' : shade}" fill-opacity="${lit ? .9 : (.55 + l.depth * .45).toFixed(2)}"/>`;
+  }).join('');
+}
 
 function lifeTree(sel) {
+  const limbs = PILLARS.map(p => {
+    const c = CANOPY[p.id];
+    return `<path d="${limb(c.limb, 13, 3)}" class="wood"/>
+      ${c.twigs.map(t => `<path d="${limb(t, 4, .6, 12)}" class="wood"/>`).join('')}
+      <path d="${curve(c.limb)}" pathLength="1" class="sap ${p.id === sel ? 'sel' : ''}" style="--pc:${p.color}"/>`;
+  }).join('');
+
   const canopies = PILLARS.map((p, i) => {
     const c = CANOPY[p.id];
     const f = avg(goalsInPillar(p.id).map(goalFraction));
-    const r = 27, C = 2 * Math.PI * r;
-    const leaves = LEAVES.map(([dx, dy, rr, t]) =>
-      `<circle cx="${c.x + dx}" cy="${c.y + dy}" r="${rr}" fill="${LEAF_TONES[t]}" fill-opacity="${t === 2 ? .8 : t === 3 ? .75 : .95}"/>`).join('');
-    return `<g class="canopy ${p.id === sel ? 'sel' : ''}" data-act="pillar" data-p="${p.id}" style="--pc:${p.color};--i:${i}" role="button" aria-label="${p.name}">
-      <g class="leaves">${leaves}</g>
-      <circle cx="${c.x}" cy="${c.y}" r="${r}" class="emblem-bg"/>
-      <circle cx="${c.x}" cy="${c.y}" r="${r}" class="ring-track"/>
-      <circle cx="${c.x}" cy="${c.y}" r="${r}" class="ring-val" transform="rotate(-90 ${c.x} ${c.y})"
-        stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - f)).toFixed(1)}"/>
+    const ly = c.y + c.ry * .85 + 16;
+    return `<g class="canopy ${p.id === sel ? 'sel' : ''}" data-act="pillar" data-p="${p.id}" style="--pc:${p.color};--i:${i}" role="button" aria-label="${p.name} ${pct(f)}%">
+      <ellipse cx="${c.x}" cy="${c.y + 4}" rx="${c.rx * .95}" ry="${c.ry * .85}" class="shade" filter="url(#soft)"/>
+      <g class="leaves">${foliage(c, f)}</g>
+      <ellipse cx="${c.x}" cy="${c.y}" rx="20" ry="18" class="halo" filter="url(#soft)"/>
       <text x="${c.x}" y="${c.y + 8}" class="emoji">${p.icon}</text>
-      <text x="${c.x}" y="${c.y + 52}" class="cname">${p.name}</text>
-      <text x="${c.x}" y="${c.y + 66}" class="cpct">${pct(f)}%</text>
+      <text x="${c.x}" y="${ly}" class="cname">${p.name}</text>
+      <text x="${c.x}" y="${ly + 14}" class="cpct">${pct(f)}%</text>
     </g>`;
   }).join('');
-  const branches = PILLARS.map(p => `
-    <path d="${CANOPY[p.id].branch}" class="branch"/>
-    <path d="${CANOPY[p.id].branch}" pathLength="1" class="sap ${p.id === sel ? 'sel' : ''}" style="--pc:${p.color}"/>`).join('');
-  return `<svg class="life" viewBox="0 0 360 280" role="group" aria-label="Árbol de la vida">
+
+  return `<svg class="life" viewBox="0 0 360 304" role="group" aria-label="Árbol de la vida">
     <defs>
-      <linearGradient id="bark" x1="0" x2="1"><stop offset="0" stop-color="#3b2c20"/><stop offset=".5" stop-color="#6b5340"/><stop offset="1" stop-color="#3b2c20"/></linearGradient>
-      <radialGradient id="glow"><stop offset="0" stop-color="#d6e6a3" stop-opacity=".35"/><stop offset="1" stop-color="#d6e6a3" stop-opacity="0"/></radialGradient>
+      <linearGradient id="bark" x1="0" x2="1">
+        <stop offset="0" stop-color="#2e2219"/><stop offset=".45" stop-color="#6b5340"/><stop offset=".7" stop-color="#57432f"/><stop offset="1" stop-color="#2a1f16"/>
+      </linearGradient>
+      <radialGradient id="mist"><stop offset="0" stop-color="#d6e6a3" stop-opacity=".28"/><stop offset="1" stop-color="#d6e6a3" stop-opacity="0"/></radialGradient>
+      <linearGradient id="moss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7f40"/><stop offset="1" stop-color="#123222" stop-opacity="0"/></linearGradient>
+      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+      <path id="leaf" d="M0,0 C4.5,-3 4.5,-9 0,-13 C-4.5,-9 -4.5,-3 0,0Z"/>
     </defs>
-    <ellipse cx="180" cy="150" rx="170" ry="130" fill="url(#glow)"/>
-    <g class="roots">
-      <ellipse cx="180" cy="266" rx="130" ry="9" fill="#1d4a2b" opacity=".7"/>
-      <path d="M172,258 C160,266 140,268 112,272 M176,260 C170,270 160,274 150,278 M188,258 C200,266 222,268 250,272 M184,260 C190,270 202,274 212,278"/>
-    </g>
-    <path class="trunk" fill="url(#bark)" d="M164,266 C170,232 168,200 172,168 L188,168 C192,200 190,232 196,266 Z"/>
-    <g class="branches">${branches}
-      <path d="M118,140 C112,130 104,128 96,130" class="twig"/><path d="M242,140 C248,130 256,128 264,130" class="twig"/>
-    </g>
+    <ellipse cx="180" cy="140" rx="175" ry="135" fill="url(#mist)"/>
+    <path class="ground" fill="url(#moss)" d="M6,300 C60,280 120,282 180,284 C240,282 300,280 354,300 Z"/>
+    <g class="roots">${ROOTS.map(rt => `<path d="${limb(rt, 9, .8, 14)}" class="wood"/>`).join('')}</g>
+    <path class="trunk" fill="url(#bark)" d="${limb(TRUNK, 30, 15, 24)}"/>
+    <path class="bark-line" d="M176,282 C171,250 186,220 178,190"/><path class="bark-line" d="M186,276 C182,250 192,226 184,200"/>
+    <g class="limbs">${limbs}</g>
     ${canopies}
   </svg>`;
 }
@@ -516,7 +601,7 @@ function getNode(key) {
 function openSheet(key) {
   const n = getNode(key);
   if (!n) return;
-  if (n.kind === 'add') { openForm(null, { area: n.area.name }); return; }
+  if (n.kind === 'add') { openForm(null, { area: n.area.name, group: n.group || '' }); return; }
   sheetKey = key;
   renderSheet();
   if (!sheet.open) sheet.showModal();
@@ -558,8 +643,11 @@ function sheetGroup(n) {
   const title = n.kind === 'area' ? `${areaIcon(n.area.name)} ${esc(n.area.name)}` : `◆ ${esc(n.group)} <small class="muted">· ${esc(n.area.name)}</small>`;
   return `<h2>${title}</h2>
     <p class="muted small">${n.goals.length ? `${pct(n.info.f)}% · ${n.goals.filter(isComplete).length}/${n.goals.length} dominadas` : 'Aún no hay metas aquí.'}</p>
+    ${n.kind === 'area' && groupsOfArea(n.area.name).length ? `<p class="small muted" style="margin:0 0 4px">Ramas: ${groupsOfArea(n.area.name).map(esc).join(', ')}</p>` : ''}
     ${n.goals.map(goalRow).join('')}
-    <button class="btn primary block" style="margin-top:12px" data-act="add-here" data-area="${esc(n.area.name)}" data-group="${esc(n.group || '')}">+ Añadir meta${n.kind === 'group' ? ' a esta rama' : ''}</button>`;
+    <button class="btn primary block" style="margin-top:12px" data-act="add-here" data-area="${esc(n.area.name)}" data-group="${esc(n.group || '')}">+ Añadir meta${n.kind === 'group' ? ' a esta rama' : ''}</button>
+    ${n.kind === 'area' ? `<button class="btn block" style="margin-top:8px" data-act="new-group" data-area="${esc(n.area.name)}">+ Nueva rama</button>` : ''}
+    ${n.kind === 'group' && !n.goals.length ? `<button class="btn danger block" style="margin-top:8px" data-act="del-group" data-area="${esc(n.area.name)}" data-group="${esc(n.group)}">Eliminar rama</button>` : ''}`;
 }
 
 function sheetGoal(g) {
@@ -641,7 +729,7 @@ function renderMetas() {
   const areasHtml = PILLARS.map(P => `
     <div class="small muted" style="margin:8px 0 4px">${P.icon} ${P.name}</div>
     <div class="row wrap">${state.areas.filter(a => a.pillar === P.id).map(a => `
-      <span class="tag area-tag"><span class="dot" style="--c:${areaColor(a.name)}"></span>${esc(a.name)}
+      <span class="tag area-tag"><span class="dot" style="--c:${areaColor(a.name)}"></span>${esc(a.name)}${groupsOfArea(a.name).length ? `<small class="muted">· ${groupsOfArea(a.name).map(esc).join(', ')}</small>` : ''}
         ${AREAS_INICIALES.some(x => x.name === a.name) || goalsInArea(a.name).length ? '' :
           `<button class="btn danger sm" style="padding:0 2px" data-act="del-area" data-area="${esc(a.name)}" aria-label="Borrar área">×</button>`}
       </span>`).join('')}</div>`).join('');
@@ -680,7 +768,7 @@ function fillAreaSelect(selected) {
 }
 
 function fillGroupList() {
-  const groups = [...new Set(goalsInArea(form.area.value).map(g => g.group).filter(Boolean))];
+  const groups = groupsOfArea(form.area.value);
   $('#groupList').innerHTML = groups.map(g => `<option value="${esc(g)}">`).join('');
 }
 
@@ -757,6 +845,8 @@ form.addEventListener('submit', e => {
   const oldTopics = existing?.topics || [];
   const topics = names.map(n => oldTopics.find(t => t.name === n) || { id: uid(), name: n, mastered: null });
   const fields = { name, area: form.area.value, group, requires, type, total, topics };
+  const areaObj = areaOf(fields.area);
+  if (group && areaObj && !areaObj.groups.includes(group)) areaObj.groups.push(group);
 
   if (existing) {
     Object.assign(existing, fields);
@@ -866,6 +956,21 @@ function handleAction(e) {
       state.log = state.log.filter(x => x.g !== g.id);
       save(); toast('Meta borrada'); break;
     }
+    case 'new-group': {
+      const area = areaOf(el.dataset.area);
+      const name = (prompt(`Nombre de la nueva rama en ${area.name}\n(ej.: Cursos, Idiomas)`) || '').trim();
+      if (!name) return;
+      if (groupsOfArea(area.name).some(x => x.toLowerCase() === name.toLowerCase())) { toast('Esa rama ya existe'); return; }
+      area.groups.push(name); save(); toast(`Rama «${name}» creada`);
+      sheetKey = `r:${area.name}:${name}`;
+      break;
+    }
+    case 'del-group': {
+      const area = areaOf(el.dataset.area);
+      area.groups = area.groups.filter(x => x !== el.dataset.group); save();
+      sheetKey = 'a:' + area.name; toast('Rama eliminada');
+      break;
+    }
     case 'del-area': state.areas = state.areas.filter(a => a.name !== el.dataset.area); save(); break;
     case 'export': exportData(); return;
     case 'import': $('#importFile').click(); return;
@@ -886,7 +991,7 @@ $('#view').addEventListener('submit', e => {
   const name = e.target.areaName.value.trim();
   if (!name) return;
   if (state.areas.some(a => a.name.toLowerCase() === name.toLowerCase())) { toast('Esa área ya existe'); return; }
-  state.areas.push({ name, pillar: e.target.areaPillar.value });
+  state.areas.push({ name, pillar: e.target.areaPillar.value, groups: [] });
   save(); render(); toast('Área añadida');
 });
 
