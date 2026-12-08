@@ -18,11 +18,11 @@ Los datos se guardan en `localStorage` del dispositivo.
   - Seguidor de hábitos: una fila por meta y una columna por día; toca una casilla para marcar o desmarcar ese día.
   - Gráficos: casillas por día y pilar (con vista de tabla), total por pilar y tendencia de las últimas 8 semanas.
 - **Metas**: crear, editar y borrar metas y áreas, elegir el tema (Automático, Claro u Oscuro)
-  y exportar o importar una copia (JSON).
+  y exportar o importar una copia (JSON). Temas: Automático, Claro, Oscuro y Blanco (neutro).
 
 ## Paleta
 Fuera del árbol se usa la paleta **Jade Pebble Morning**: `#7B9669`, `#E6E6E6`, `#6C8480`, `#BAC8B1` y `#404E3B`.
 Para los gráficos, cada pilar usa un tono más vivo de la misma familia (azul pizarra, verde salvia y malva piedra),
 validado para daltonismo y contraste. El árbol de Progreso conserva su paleta de bosque (Arashiyama).
 
-Para publicar una actualización, sube la versión en `sw.js` (`metas-v6` → `metas-v7`).
+Para publicar una actualización, sube la versión en `sw.js` (`metas-v7` → `metas-v8`).

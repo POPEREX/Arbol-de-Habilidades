@@ -756,9 +756,9 @@ function renderMetas() {
     </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Apariencia</div>
     <section class="card">
-      <div class="seg" style="margin:0">${[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([k, l]) =>
+      <div class="seg" style="margin:0">${[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro'], ['blanco', 'Blanco']].map(([k, l]) =>
         `<button class="${(localStorage.getItem('metas.tema') || 'auto') === k ? 'sel' : ''}" data-act="theme" data-theme="${k}">${l}</button>`).join('')}</div>
-      <p class="small muted" style="margin:8px 0 0">Automático sigue el modo claro u oscuro del iPhone. El árbol de Progreso conserva sus colores de bosque.</p>
+      <p class="small muted" style="margin:8px 0 0">Automático sigue el modo claro u oscuro del iPhone. Blanco es un tema neutro y sencillo. El árbol de Progreso conserva sus colores de bosque.</p>
     </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Copia de seguridad</div>
     <section class="card">

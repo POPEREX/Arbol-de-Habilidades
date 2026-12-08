@@ -38,6 +38,24 @@
   --c-social: #BF78B0;
   color-scheme: dark;
 }
+:root[data-theme="blanco"] {
+  /* Tema blanco básico: neutro, sin tinte de color */
+  --bg: #FFFFFF;
+  --card: #FFFFFF;
+  --text: #111111;
+  --muted: #666666;
+  --line: #E4E4E4;
+  --accent: #444444;
+  --accent-soft: #F2F2F2;
+  --strong: #111111;
+  --on-strong: #FFFFFF;
+  --hot: #111111;
+  --danger: #C0392B;
+  --c-conocimiento: #2C76AE;
+  --c-cuerpo: #5E9A42;
+  --c-social: #9A5E8E;
+  color-scheme: light;
+}
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
     --bg: #20281E; --card: #2B3528; --text: #E6E6E6; --muted: #BAC8B1; --line: #404E3B;
