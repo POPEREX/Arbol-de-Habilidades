@@ -37,6 +37,10 @@
       <label>Área
         <select name="area"></select>
       </label>
+      <label>Rama (opcional)
+        <input name="group" list="groupList" maxlength="40" autocomplete="off" placeholder="Ej.: Filosofía, Autoayuda, Matemáticas">
+        <datalist id="groupList"></datalist>
+      </label>
       <label>Tipo
         <select name="type">
           <option value="acumulada">Acumulada (no se reinicia)</option>
@@ -45,6 +49,9 @@
       </label>
       <label><span id="totalLabel">Total de casillas</span>
         <input name="total" type="number" min="1" max="200" required inputmode="numeric">
+      </label>
+      <label>Requiere completar antes (opcional)
+        <select name="requires"></select>
       </label>
       <label id="topicsWrap">Temas en orden (uno por línea, opcional)
         <textarea name="topics" rows="5" placeholder="Si añades temas, cada uno tiene su barra y se desbloquean en orden."></textarea>
@@ -56,6 +63,8 @@
       </div>
     </form>
   </dialog>
+
+  <dialog id="sheet" aria-label="Detalle"></dialog>
 
   <div id="toast" role="status"></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>

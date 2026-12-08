@@ -1,26 +1,52 @@
 'use strict';
 
-/* ===================== Datos ===================== */
+/* ===================== Configuración ===================== */
 const STORAGE_KEY = 'metas.v1';
-const AREAS_INICIALES = ['Estudio', 'Ejercicio', 'Alimentación', 'Familia', 'Novia'];
-const AREA_COLORS = {
-  'Estudio': '#2563eb', 'Ejercicio': '#ea580c', 'Alimentación': '#16a34a',
-  'Familia': '#9333ea', 'Novia': '#e11d48'
+const DATA_VERSION = 2;
+
+// Los tres pilares del árbol
+const PILLARS = [
+  { id: 'conocimiento', name: 'Conocimiento', icon: '🧠', color: '#38bdf8' },
+  { id: 'cuerpo',       name: 'Cuerpo',       icon: '💪', color: '#fb923c' },
+  { id: 'social',       name: 'Social',       icon: '🫂', color: '#f472b6' }
+];
+const AREAS_INICIALES = [
+  { name: 'Estudio',      pillar: 'conocimiento' },
+  { name: 'Lectura',      pillar: 'conocimiento' },
+  { name: 'Ejercicio',    pillar: 'cuerpo' },
+  { name: 'Alimentación', pillar: 'cuerpo' },
+  { name: 'Familia',      pillar: 'social' },
+  { name: 'Amigos',       pillar: 'social' },
+  { name: 'Novia',        pillar: 'social' }
+];
+const AREA_ICON = {
+  'Estudio': '🎓', 'Lectura': '📚', 'Ejercicio': '🏋️', 'Alimentación': '🥗',
+  'Familia': '🏠', 'Amigos': '🤝', 'Novia': '❤️'
 };
-const EXTRA_COLORS = ['#0891b2', '#ca8a04', '#4f46e5', '#be185d', '#65a30d'];
+const AREA_COLORS = {
+  'Estudio': '#2563eb', 'Lectura': '#0891b2', 'Ejercicio': '#ea580c', 'Alimentación': '#16a34a',
+  'Familia': '#9333ea', 'Amigos': '#ca8a04', 'Novia': '#e11d48'
+};
+const EXTRA_COLORS = ['#4f46e5', '#be185d', '#65a30d', '#0d9488', '#b45309'];
 // Qué vale una casilla según el área
-const UNIDAD = { 'Estudio': ['bloque de 50 min', 'bloques de 50 min'], 'Ejercicio': ['sesión', 'sesiones'] };
+const UNIDAD = {
+  'Estudio': ['bloque de 50 min', 'bloques de 50 min'],
+  'Ejercicio': ['sesión', 'sesiones'],
+  'Lectura': ['capítulo', 'capítulos']
+};
 // Tipo por defecto al elegir un área en el formulario
-const TIPO_POR_AREA = { 'Estudio': 'acumulada', 'Ejercicio': 'semanal' };
+const TIPO_POR_AREA = { 'Estudio': 'acumulada', 'Lectura': 'acumulada', 'Ejercicio': 'semanal' };
 
 const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
+/* ===================== Datos ===================== */
 function seed() {
   return {
-    version: 1,
-    areas: [...AREAS_INICIALES],
+    version: DATA_VERSION,
+    areas: AREAS_INICIALES.map(a => ({ ...a })),
     goals: [{
-      id: uid(), name: 'Cálculo', area: 'Estudio', type: 'acumulada', total: 10,
+      id: uid(), name: 'Cálculo', area: 'Estudio', group: '', requires: null, mastered: null,
+      type: 'acumulada', total: 10,
       topics: ['Álgebra', 'Límites', 'Derivadas', 'Aplicaciones', 'Integrales']
         .map(name => ({ id: uid(), name, mastered: null }))
     }],
@@ -29,19 +55,45 @@ function seed() {
   };
 }
 
+const isValid = d => d && Array.isArray(d.areas) && Array.isArray(d.goals) && Array.isArray(d.log);
+
+/** Actualiza datos antiguos (v1: áreas como texto) al formato actual sin perder marcas. */
+function migrate(d) {
+  const defaultPillar = Object.fromEntries(AREAS_INICIALES.map(a => [a.name, a.pillar]));
+  d.areas = d.areas.map(a => typeof a === 'string' ? { name: a, pillar: defaultPillar[a] || 'conocimiento' } : a)
+    .filter(a => a && a.name && PILLARS.some(p => p.id === a.pillar));
+  if ((d.version || 1) < 2) {
+    // Añade las áreas nuevas (Lectura, Amigos) junto a las de su pilar
+    AREAS_INICIALES.forEach((a, i) => {
+      if (d.areas.some(x => x.name === a.name)) return;
+      // Se coloca justo después del área inicial anterior de su mismo pilar
+      const prev = AREAS_INICIALES.slice(0, i).filter(x => x.pillar === a.pillar).map(x => x.name);
+      const idx = d.areas.map(x => prev.includes(x.name)).lastIndexOf(true);
+      const firstOfPillar = d.areas.findIndex(x => x.pillar === a.pillar);
+      const at = idx >= 0 ? idx + 1 : firstOfPillar >= 0 ? firstOfPillar : d.areas.length;
+      d.areas.splice(at, 0, { ...a });
+    });
+  }
+  for (const g of d.goals) {
+    g.group = g.group || '';
+    g.requires = g.requires || null;
+    g.mastered = g.mastered || null;
+    g.topics = Array.isArray(g.topics) ? g.topics : [];
+    if (!d.areas.some(a => a.name === g.area)) d.areas.push({ name: g.area, pillar: defaultPillar[g.area] || 'conocimiento' });
+  }
+  d.version = DATA_VERSION;
+  return d;
+}
+
 function load() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const data = JSON.parse(raw);
-      if (isValid(data)) return data;
+      if (isValid(data)) return migrate(data);
     }
   } catch (e) { console.warn('No se pudo leer el guardado', e); }
   return seed();
-}
-
-function isValid(d) {
-  return d && Array.isArray(d.areas) && Array.isArray(d.goals) && Array.isArray(d.log);
 }
 
 let state = load();
@@ -54,27 +106,44 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-
 const parseDay = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 function weekKey(d = new Date()) {           // lunes de la semana de d
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const dow = (x.getDay() + 6) % 7;            // lunes = 0
-  x.setDate(x.getDate() - dow);
+  x.setDate(x.getDate() - (x.getDay() + 6) % 7);
   return dayKey(x);
 }
-const fmtDay = (k, opts = { weekday: 'short', day: 'numeric', month: 'short' }) =>
-  parseDay(k).toLocaleDateString('es', opts);
+const fmtDay = (k, opts = { day: 'numeric', month: 'short' }) => parseDay(k).toLocaleDateString('es', opts);
+
+/* ===================== Áreas y pilares ===================== */
+const pillarById = id => PILLARS.find(p => p.id === id) || PILLARS[0];
+const areaOf = name => state.areas.find(a => a.name === name);
+const pillarOfArea = name => pillarById(areaOf(name)?.pillar);
+const orderedAreas = () => PILLARS.flatMap(p => state.areas.filter(a => a.pillar === p.id));
+const areaIcon = name => AREA_ICON[name] || '✦';
+const areaColor = name => AREA_COLORS[name] ||
+  EXTRA_COLORS[Math.max(0, state.areas.findIndex(a => a.name === name)) % EXTRA_COLORS.length];
+const unit = (area, n) => { const u = UNIDAD[area] || ['casilla', 'casillas']; return n === 1 ? u[0] : u[1]; };
 
 /* ===================== Lógica de metas ===================== */
-const areaColor = a => AREA_COLORS[a] || EXTRA_COLORS[Math.max(0, state.areas.indexOf(a)) % EXTRA_COLORS.length];
-const unit = (area, n) => { const u = UNIDAD[area] || ['casilla', 'casillas']; return n === 1 ? u[0] : u[1]; };
 const goalById = id => state.goals.find(g => g.id === id);
 const hasTopics = g => g.type === 'acumulada' && g.topics && g.topics.length > 0;
+const prereqOf = g => (g.requires ? goalById(g.requires) : null);
+const dependentsOf = g => state.goals.filter(x => x.requires === g.id);
 
-/** Tema activo: el primero no dominado (null si no hay temas o todos dominados). */
-function activeTopic(g) {
-  if (!hasTopics(g)) return null;
-  return g.topics.find(t => !t.mastered) || null;
+/** Primer tema no dominado (null si no hay temas o todos dominados). */
+const activeTopic = g => (hasTopics(g) ? g.topics.find(t => !t.mastered) || null : null);
+
+/** Una meta está completa cuando está dominada (las semanales nunca se completan). */
+function isComplete(g) {
+  if (g.type === 'semanal') return false;
+  if (hasTopics(g)) return g.topics.every(t => t.mastered);
+  return !!g.mastered;
+}
+/** Se desbloquea cuando la meta que requiere está completa. */
+function isUnlocked(g) {
+  const p = prereqOf(g);
+  return !p || isComplete(p);
 }
 
-/** Marcas que cuentan para la casilla actual de la meta. */
-function entriesFor(g, topicId = undefined) {
+/** Marcas que cuentan para el estado actual de la meta (o de un tema concreto). */
+function entriesFor(g, topicId) {
   if (g.type === 'semanal') {
     const wk = weekKey();
     return state.log.filter(e => e.g === g.id && weekKey(parseDay(e.d)) === wk);
@@ -87,7 +156,7 @@ function entriesFor(g, topicId = undefined) {
 }
 
 function mark(g) {
-  if (hasTopics(g) && !activeTopic(g)) return;
+  if (!isUnlocked(g) || isComplete(g)) return;
   if (entriesFor(g).length >= g.total) return;
   const t = hasTopics(g) ? activeTopic(g).id : null;
   state.log.push({ id: uid(), g: g.id, t, d: dayKey(), ts: Date.now() });
@@ -105,31 +174,32 @@ function unmark(g) {
   save();
 }
 
-function setMastered(g, topicId, value) {
-  const t = g.topics.find(x => x.id === topicId);
-  if (!t) return;
-  t.mastered = value ? dayKey() : null;
-  save();
+/** ¿Se puede deshacer la meta completa sin romper metas que ya dependen de ella? */
+const dependentsUntouched = g => dependentsOf(g).every(d => !state.log.some(e => e.g === d.id) && !isComplete(d));
+
+function canUnmasterTopic(g, idx) {
+  const t = g.topics[idx];
+  if (!t || !t.mastered) return false;
+  if (idx !== g.topics.map(x => !!x.mastered).lastIndexOf(true)) return false;
+  const next = g.topics[idx + 1];
+  if (next && entriesFor(g, next.id).length) return false;
+  return !isComplete(g) || dependentsUntouched(g);
 }
 
-/** Progreso global de la meta (0..1) y textos. */
-function goalProgress(g) {
-  if (g.type === 'semanal') {
-    const n = entriesFor(g).length;
-    return { done: Math.min(n, g.total), total: g.total, label: `${n}/${g.total} esta semana` };
-  }
+function goalFraction(g) {
+  if (g.type === 'semanal') return Math.min(entriesFor(g).length, g.total) / g.total;
   if (hasTopics(g)) {
-    const total = g.total * g.topics.length;
     let done = 0;
     for (const t of g.topics) done += t.mastered ? g.total : Math.min(entriesFor(g, t.id).length, g.total);
-    const m = g.topics.filter(t => t.mastered).length;
-    return { done, total, label: `${m}/${g.topics.length} temas dominados` };
+    return done / (g.total * g.topics.length);
   }
-  const n = entriesFor(g).length;
-  return { done: Math.min(n, g.total), total: g.total, label: `${n}/${g.total}` };
+  return g.mastered ? 1 : Math.min(entriesFor(g).length, g.total) / g.total;
 }
+const avg = arr => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0);
+const goalsInArea = name => state.goals.filter(g => g.area === name);
+const goalsInPillar = pid => state.goals.filter(g => pillarOfArea(g.area).id === pid);
 
-/** Historial de semanas para metas semanales (más reciente primero). */
+/** Historial de semanas anteriores para metas semanales (más reciente primero). */
 function weeklyHistory(g, max = 8) {
   const counts = {};
   for (const e of state.log) if (e.g === g.id) {
@@ -137,27 +207,34 @@ function weeklyHistory(g, max = 8) {
     counts[wk] = (counts[wk] || 0) + 1;
   }
   const cur = weekKey();
-  return Object.keys(counts).filter(k => k !== cur).sort().reverse().slice(0, max)
-    .map(k => ({ week: k, n: counts[k] }));
+  return Object.keys(counts).filter(k => k !== cur).sort().reverse().slice(0, max).map(k => ({ week: k, n: counts[k] }));
 }
 
 /* ===================== Utilidades UI ===================== */
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-const bar = (done, total, cls = '') => `<div class="bar ${cls}" role="progressbar" aria-valuenow="${pct(done, total)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct(done, total)}%"></i></div>`;
+const pct = f => Math.round(f * 100);
+const bar = (f, cls = '') => `<div class="bar ${cls}" role="progressbar" aria-valuenow="${pct(f)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct(f)}%"></i></div>`;
 
 let toastTimer;
 function toast(msg) {
   const el = $('#toast');
   el.textContent = msg; el.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
 const buzz = () => { if (navigator.vibrate) navigator.vibrate(8); };
 
-function groupByArea(goals) {
-  const order = [...state.areas, ...new Set(goals.map(g => g.area).filter(a => !state.areas.includes(a)))];
-  return order.map(a => ({ area: a, goals: goals.filter(g => g.area === a) })).filter(x => x.goals.length);
+function ring(f, s) {
+  const r = s / 2 - 2.5, C = 2 * Math.PI * r;
+  return `<svg class="ring" viewBox="0 0 ${s} ${s}" aria-hidden="true">
+    <circle cx="${s / 2}" cy="${s / 2}" r="${r}" class="ring-track"/>
+    <circle cx="${s / 2}" cy="${s / 2}" r="${r}" class="ring-val" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - f)).toFixed(1)}"/>
+  </svg>`;
+}
+
+function unlockToast(g) {
+  const deps = dependentsOf(g).map(d => d.name);
+  toast(deps.length ? `¡${g.name} completada! Desbloqueado: ${deps.join(', ')}` : `¡${g.name} completada!`);
 }
 
 /* ===================== Pantalla: Hoy ===================== */
@@ -167,140 +244,342 @@ function renderHoy() {
   if (!state.goals.length) {
     return `<div class="empty muted">No tienes metas todavía.<br><br><button class="btn primary" data-act="go-metas">Crear una meta</button></div>`;
   }
-  return groupByArea(state.goals).map(({ area, goals }) => `
-    <div class="area-title" style="--c:${areaColor(area)}"><span class="dot"></span>${esc(area)}</div>
-    ${goals.map(g => cardHoy(g, today)).join('')}
-  `).join('');
+  const locked = state.goals.filter(g => !isUnlocked(g)).length;
+  const done = state.goals.filter(isComplete).length;
+  const html = orderedAreas().map(a => {
+    const goals = goalsInArea(a.name).filter(g => isUnlocked(g) && !isComplete(g));
+    if (!goals.length) return '';
+    return `<div class="area-title" style="--c:${areaColor(a.name)}"><span class="dot"></span>${areaIcon(a.name)} ${esc(a.name)}</div>
+      ${goals.map(g => cardHoy(g, today)).join('')}`;
+  }).join('');
+  const notes = [locked && `🔒 ${locked} bloqueada${locked > 1 ? 's' : ''}`, done && `★ ${done} completada${done > 1 ? 's' : ''}`].filter(Boolean);
+  return (html || `<div class="empty muted">No hay metas activas ahora mismo.</div>`) +
+    (notes.length ? `<p class="small muted center">${notes.join(' · ')} — <a href="#" data-act="go-progreso">ver árbol</a></p>` : '');
 }
 
 function cardHoy(g, today) {
-  const c = areaColor(g.area);
   const topic = activeTopic(g);
-  const finished = hasTopics(g) && !topic;
-  const entries = finished ? [] : entriesFor(g);
+  const entries = entriesFor(g);
   const n = entries.length;
   const todayCount = state.log.filter(e => e.g === g.id && e.d === today).length;
-  // Marcas ordenadas por tiempo para resaltar las de hoy
   const sorted = [...entries].sort((a, b) => a.ts - b.ts);
 
   let sub;
-  if (g.type === 'semanal') sub = `Semana del ${fmtDay(weekKey(), { day: 'numeric', month: 'short' })} · reinicia el lunes`;
-  else if (finished) sub = 'Todos los temas dominados 🎉';
+  if (g.type === 'semanal') sub = `Semana del ${fmtDay(weekKey())} · reinicia el lunes`;
   else if (topic) sub = `Tema: <b>${esc(topic.name)}</b> (${g.topics.indexOf(topic) + 1}/${g.topics.length})`;
   else sub = 'Acumulada';
+  if (g.group) sub = `${esc(g.group)} · ${sub}`;
 
   let boxes = '';
-  if (!finished) {
-    for (let i = 0; i < g.total; i++) {
-      const on = i < n;
-      const isToday = on && sorted[i] && sorted[i].d === today;
-      boxes += `<button class="box ${on ? 'on' : ''} ${isToday ? 'today' : ''}" data-act="${on ? 'unmark' : 'mark'}" data-id="${g.id}"
-        aria-label="${on ? 'Desmarcar' : 'Marcar'} ${esc(unit(g.area, 1))}">${on ? '✓' : ''}</button>`;
-    }
+  for (let i = 0; i < g.total; i++) {
+    const on = i < n;
+    const isToday = on && sorted[i] && sorted[i].d === today;
+    boxes += `<button class="box ${on ? 'on' : ''} ${isToday ? 'today' : ''}" data-act="${on ? 'unmark' : 'mark'}" data-id="${g.id}"
+      aria-label="${on ? 'Desmarcar' : 'Marcar'} ${esc(unit(g.area, 1))}">${on ? '✓' : ''}</button>`;
   }
 
-  const full = topic && n >= g.total;
+  let action = '';
+  if (topic && n >= g.total) {
+    action = `<button class="btn mastery" data-act="master" data-id="${g.id}" data-topic="${topic.id}">Marcar «${esc(topic.name)}» como dominado</button>`;
+  } else if (g.type === 'acumulada' && !hasTopics(g) && n >= g.total) {
+    action = `<button class="btn mastery" data-act="master-goal" data-id="${g.id}">Marcar «${esc(g.name)}» como dominada</button>`;
+  }
+
   return `
-    <section class="card" style="--c:${c}">
+    <section class="card" style="--c:${areaColor(g.area)}">
       <div class="row between">
         <h3>${esc(g.name)}</h3>
-        <span class="counter">${finished ? '' : `${Math.min(n, g.total)}/${g.total}`}</span>
+        <span class="counter">${Math.min(n, g.total)}/${g.total}</span>
       </div>
       <div class="meta">${sub}<br>1 casilla = 1 ${esc(unit(g.area, 1))}${todayCount ? ` · hoy: ${todayCount}` : ''}</div>
-      ${finished ? '' : `<div class="boxes">${boxes}</div>`}
-      ${full ? `<button class="btn mastery" data-act="master" data-id="${g.id}" data-topic="${topic.id}">Marcar «${esc(topic.name)}» como dominado</button>` : ''}
+      <div class="boxes">${boxes}</div>
+      ${action}
     </section>`;
 }
 
-/* ===================== Pantalla: Progreso ===================== */
+/* ===================== Pantalla: Progreso (árbol) ===================== */
+let pillarSel = localStorage.getItem('metas.pilar') || 'conocimiento';
+let treeIndex = new Map();     // key → nodo (para la hoja de detalle)
+
+function buildTree(pid) {
+  const P = pillarById(pid);
+  const root = { key: 'p:' + pid, kind: 'pillar', pillar: P, children: [] };
+  const goalNodes = new Map();
+  const order = [];
+  for (const area of state.areas.filter(a => a.pillar === pid)) {
+    const aNode = { key: 'a:' + area.name, kind: 'area', area, children: [], goals: [] };
+    root.children.push(aNode);
+    const groups = {};
+    const goals = goalsInArea(area.name);
+    aNode.goals = goals;
+    for (const g of goals) {
+      let parent = aNode;
+      if (g.group) {
+        if (!groups[g.group]) {
+          groups[g.group] = { key: `r:${area.name}:${g.group}`, kind: 'group', area, group: g.group, children: [], goals: [] };
+          aNode.children.push(groups[g.group]);
+        }
+        parent = groups[g.group];
+        parent.goals.push(g);
+      }
+      const gn = { key: 'g:' + g.id, kind: 'goal', goal: g, children: [], fallback: parent };
+      goalNodes.set(g.id, gn); order.push(gn);
+    }
+    if (!goals.length) aNode.children.push({ key: 'add:' + area.name, kind: 'add', area, children: [] });
+  }
+  // Las metas con prerrequisito cuelgan de él (si está en este pilar), así se forman cadenas
+  for (const gn of order) {
+    const pre = gn.goal.requires && goalNodes.get(gn.goal.requires);
+    (pre && pre !== gn ? pre : gn.fallback).children.push(gn);
+  }
+  return root;
+}
+
+function nodeInfo(n) {
+  // Devuelve estado, progreso, icono, etiqueta y subtítulo de cada nodo
+  if (n.kind === 'pillar') {
+    const f = avg(goalsInPillar(n.pillar.id).map(goalFraction));
+    return { state: 'open', f, icon: n.pillar.icon, label: n.pillar.name, sub: `${pct(f)}%` };
+  }
+  if (n.kind === 'area' || n.kind === 'group') {
+    const goals = n.goals;
+    const f = avg(goals.map(goalFraction));
+    const st = !goals.length ? 'empty' : goals.every(isComplete) ? 'complete' : 'open';
+    return n.kind === 'area'
+      ? { state: st, f, icon: areaIcon(n.area.name), label: n.area.name, sub: goals.length ? `${pct(f)}%` : 'vacía' }
+      : { state: st, f, icon: '◆', label: n.group, sub: `${goals.filter(isComplete).length}/${goals.length}` };
+  }
+  if (n.kind === 'add') return { state: 'empty', f: 0, icon: '+', label: 'Añadir', sub: '' };
+  const g = n.goal;
+  const f = goalFraction(g);
+  if (!isUnlocked(g)) return { state: 'locked', f: 0, icon: '🔒', label: g.name, sub: 'bloqueada' };
+  if (isComplete(g)) return { state: 'complete', f: 1, icon: '★', label: g.name, sub: 'dominada' };
+  const t = activeTopic(g);
+  const cnt = `${Math.min(entriesFor(g).length, g.total)}/${g.total}`;
+  return { state: 'active', f, icon: cnt, text: true, label: g.name,
+    sub: g.type === 'semanal' ? 'esta semana' : t ? t.name : `${pct(f)}%` };
+}
+
+const NODE_SIZE = { pillar: 74, area: 60, group: 44, goal: 56, add: 42 };
+const COL = 88, ROW = 128, PADX = 6, TOP = 46;
+const LABEL_H = 38;   // las ramas salen por debajo del nombre del nodo
+
 function renderProgreso() {
-  $('#subtitle').textContent = 'Tu árbol de metas';
-  if (!state.goals.length) return `<div class="empty muted">Aún no hay metas.</div>`;
-  return groupByArea(state.goals).map(({ area, goals }) => {
-    const c = areaColor(area);
-    return `
-    <section class="card" style="--c:${c}">
-      <div class="row"><span class="dot"></span><h3>${esc(area)}</h3></div>
-      <ul class="tree" style="margin-top:6px">
-        ${goals.map(g => nodeGoal(g)).join('')}
-      </ul>
-    </section>`;
+  $('#subtitle').textContent = 'Árbol de habilidades';
+  const P = pillarById(pillarSel);
+
+  const tabs = PILLARS.map(p => {
+    const f = avg(goalsInPillar(p.id).map(goalFraction));
+    return `<button class="pillar-tab ${p.id === P.id ? 'sel' : ''}" data-act="pillar" data-p="${p.id}" style="--pc:${p.color}">
+      <span class="emblem">${ring(f, 52)}<span>${p.icon}</span></span>
+      <span class="pt-name">${p.name}</span><span class="pt-pct">${pct(f)}%</span>
+    </button>`;
   }).join('');
+
+  // Construcción y posicionado del árbol (raíz arriba, ramas hacia abajo)
+  const root = buildTree(P.id);
+  treeIndex = new Map();
+  let leaf = 0, maxDepth = 0;
+  (function lay(n, d) {
+    treeIndex.set(n.key, n);
+    n.depth = d; maxDepth = Math.max(maxDepth, d);
+    if (!n.children.length) n.x = leaf++;
+    else { n.children.forEach(c => lay(c, d + 1)); n.x = (n.children[0].x + n.children[n.children.length - 1].x) / 2; }
+  })(root, 0);
+  const W = Math.max(leaf, 1) * COL + PADX * 2;
+  const H = TOP + maxDepth * ROW + 96;
+  const cx = n => PADX + n.x * COL + COL / 2;
+  const cy = n => TOP + n.depth * ROW;
+
+  let edges = '', nodes = '';
+  for (const n of treeIndex.values()) {
+    const info = nodeInfo(n);
+    n.info = info;
+    for (const c of n.children) {
+      const ci = nodeInfo(c);
+      const x1 = cx(n), y1 = cy(n) + NODE_SIZE[n.kind] / 2 + LABEL_H, x2 = cx(c), y2 = cy(c) - NODE_SIZE[c.kind] / 2;
+      const ym = (y1 + y2) / 2;
+      const d = `M${x1},${y1} C${x1},${ym} ${x2},${ym} ${x2},${y2}`;
+      const cls = { locked: 'locked', complete: 'done', active: 'lit', open: 'lit', empty: 'dim' }[ci.state];
+      edges += `<path d="${d}" class="edge ${cls}"/>`;
+      if (ci.state === 'active') edges += `<path d="${d}" class="edge flow"/>`;
+    }
+    const s = NODE_SIZE[n.kind];
+    nodes += `<button class="sk-node sk-${n.kind} is-${info.state}" style="left:${cx(n)}px;top:${cy(n)}px;--s:${s}px"
+        data-act="node" data-key="${esc(n.key)}" aria-label="${esc(info.label)}">
+      <span class="sk-orb">${n.kind === 'group' || n.kind === 'add' ? '' : ring(info.f, s)}<span class="sk-ico ${info.text ? 'txt' : ''}">${esc(info.icon)}</span></span>
+      <span class="sk-label">${esc(info.label)}</span>
+      ${info.sub ? `<span class="sk-sub">${esc(info.sub)}</span>` : ''}
+    </button>`;
+  }
+
+  return `<div class="skill" style="--pc:${P.color}">
+    <div class="pillar-tabs">${tabs}</div>
+    <div class="tree-scroll" id="treeScroll">
+      <div class="tree-canvas" style="width:${W}px;height:${H}px">
+        <svg width="${W}" height="${H}" aria-hidden="true">${edges}</svg>
+        ${nodes}
+      </div>
+    </div>
+    <p class="legend">Toca un nodo para ver el detalle · <span class="lg lg-a"></span> activa · <span class="lg lg-c"></span> dominada · <span class="lg lg-l"></span> bloqueada</p>
+  </div>`;
 }
 
-function nodeGoal(g) {
-  const p = goalProgress(g);
-  let children = '';
+/* ===================== Hoja de detalle ===================== */
+const sheet = $('#sheet');
+let sheetKey = null;
+
+// Nodo del árbol visible o, si la meta está en otro pilar, uno suelto
+function getNode(key) {
+  if (treeIndex.has(key)) return treeIndex.get(key);
+  const g = key.startsWith('g:') && goalById(key.slice(2));
+  return g ? { key, kind: 'goal', goal: g } : null;
+}
+
+function openSheet(key) {
+  const n = getNode(key);
+  if (!n) return;
+  if (n.kind === 'add') { openForm(null, { area: n.area.name }); return; }
+  sheetKey = key;
+  renderSheet();
+  if (!sheet.open) sheet.showModal();
+}
+
+function renderSheet() {
+  const n = getNode(sheetKey);
+  if (!n) { sheet.close(); return; }
+  const P = n.kind === 'pillar' ? n.pillar : pillarById((n.area || areaOf(n.goal.area) || {}).pillar);
+  sheet.style.setProperty('--pc', P.color);
+  sheet.innerHTML = `<div class="sheet-body">
+    <div class="grabber"></div>
+    ${n.kind === 'goal' ? sheetGoal(n.goal) : sheetGroup(n)}
+    <button class="btn block" data-act="close-sheet" style="margin-top:14px">Cerrar</button>
+  </div>`;
+}
+
+function goalRow(g) {
+  const info = nodeInfo({ kind: 'goal', goal: g });
+  return `<button class="goal-row is-${info.state}" data-act="node" data-key="g:${g.id}">
+    <span class="gr-ico">${info.state === 'locked' ? '🔒' : info.state === 'complete' ? '★' : '●'}</span>
+    <span class="gr-name">${esc(g.name)}${g.group ? `<small> · ${esc(g.group)}</small>` : ''}</span>
+    ${bar(goalFraction(g))}<span class="gr-pct">${pct(goalFraction(g))}%</span>
+  </button>`;
+}
+
+function sheetGroup(n) {
+  if (n.kind === 'pillar') {
+    const areas = state.areas.filter(a => a.pillar === n.pillar.id);
+    return `<h2>${n.pillar.icon} ${n.pillar.name}</h2>
+      <p class="muted small">${pct(n.info.f)}% del pilar completado</p>
+      ${areas.map(a => {
+        const gs = goalsInArea(a.name);
+        return `<button class="goal-row" data-act="node" data-key="a:${esc(a.name)}">
+          <span class="gr-ico">${areaIcon(a.name)}</span><span class="gr-name">${esc(a.name)}<small> · ${gs.length} meta${gs.length === 1 ? '' : 's'}</small></span>
+          ${bar(avg(gs.map(goalFraction)))}<span class="gr-pct">${pct(avg(gs.map(goalFraction)))}%</span></button>`;
+      }).join('')}`;
+  }
+  const title = n.kind === 'area' ? `${areaIcon(n.area.name)} ${esc(n.area.name)}` : `◆ ${esc(n.group)} <small class="muted">· ${esc(n.area.name)}</small>`;
+  return `<h2>${title}</h2>
+    <p class="muted small">${n.goals.length ? `${pct(n.info.f)}% · ${n.goals.filter(isComplete).length}/${n.goals.length} dominadas` : 'Aún no hay metas aquí.'}</p>
+    ${n.goals.map(goalRow).join('')}
+    <button class="btn primary block" style="margin-top:12px" data-act="add-here" data-area="${esc(n.area.name)}" data-group="${esc(n.group || '')}">+ Añadir meta${n.kind === 'group' ? ' a esta rama' : ''}</button>`;
+}
+
+function sheetGoal(g) {
+  const pre = prereqOf(g);
+  const locked = !isUnlocked(g);
+  const complete = isComplete(g);
+  const deps = dependentsOf(g);
+  const chips = [
+    `${areaIcon(g.area)} ${esc(g.area)}`, g.group && `◆ ${esc(g.group)}`,
+    g.type === 'semanal' ? 'Semanal' : 'Acumulada', `1 casilla = 1 ${esc(unit(g.area, 1))}`
+  ].filter(Boolean).map(c => `<span class="chip">${c}</span>`).join('');
+
+  let body = '';
+  if (locked) body += `<p class="lockmsg">🔒 Se desbloquea al dominar <a href="#" data-act="node" data-key="g:${pre.id}">${esc(pre.name)}</a>.</p>`;
+  else if (complete) body += `<p class="donemsg">★ Dominada</p>`;
+
   if (hasTopics(g)) {
-    const active = activeTopic(g);
-    const lastMasteredIdx = g.topics.map(t => !!t.mastered).lastIndexOf(true);
-    children = `<ul class="tree">${g.topics.map((t, i) => {
+    body += `<h4>Temas</h4><ul class="topic-list">${g.topics.map((t, i) => {
       const n = t.mastered ? g.total : Math.min(entriesFor(g, t.id).length, g.total);
-      const locked = !t.mastered && t !== active;
-      const status = t.mastered ? `<span class="tag">✓ dominado</span>` : locked ? '🔒' : '';
-      const canUndo = t.mastered && i === lastMasteredIdx &&
-        !(g.topics[i + 1] && entriesFor(g, g.topics[i + 1].id).length);
-      return `<li class="node ${locked ? 'locked' : ''}">
-        <div class="node-head">
-          <span class="node-name">${esc(t.name)}</span>${bar(n, g.total)}<span class="node-num">${n}/${g.total}</span>
-        </div>
-        <div class="row small muted" style="margin-top:3px;gap:10px">${status}
-          ${t.mastered ? `<span>${fmtDay(t.mastered, { day: 'numeric', month: 'short' })}</span>` : ''}
-          ${canUndo ? `<button class="btn ghost sm" data-act="unmaster" data-id="${g.id}" data-topic="${t.id}">Quitar dominado</button>` : ''}
-        </div>
+      const active = t === activeTopic(g) && !locked;
+      const st = t.mastered ? 'complete' : active ? 'active' : 'locked';
+      let extra = '';
+      if (t.mastered) extra = `<span class="tag">✓ ${fmtDay(t.mastered)}</span>` +
+        (canUnmasterTopic(g, i) ? ` <button class="btn ghost sm" data-act="unmaster" data-id="${g.id}" data-topic="${t.id}">Quitar dominado</button>` : '');
+      else if (active && n >= g.total) extra = `<button class="btn mastery sm" data-act="master" data-id="${g.id}" data-topic="${t.id}">Marcar como dominado</button>`;
+      return `<li class="is-${st}">
+        <div class="node-head"><span class="tl-dot"></span><span class="node-name">${esc(t.name)}</span>${bar(n / g.total)}<span class="node-num">${n}/${g.total}</span></div>
+        ${extra ? `<div class="tl-extra">${extra}</div>` : ''}
       </li>`;
     }).join('')}</ul>`;
   } else if (g.type === 'semanal') {
+    const n = entriesFor(g).length;
     const h = weeklyHistory(g);
-    children = h.length
-      ? `<div class="history">${h.map(w => `
-          <span class="muted">Sem. ${fmtDay(w.week, { day: 'numeric', month: 'short' })}</span>
-          ${bar(Math.min(w.n, g.total), g.total)}
-          <span class="muted">${w.n}/${g.total}${w.n >= g.total ? ' ✓' : ''}</span>`).join('')}</div>`
-      : `<p class="small muted" style="margin:6px 0 0">El historial aparecerá a partir del próximo lunes.</p>`;
+    body += `<h4>Esta semana</h4><div class="node-head">${bar(Math.min(n, g.total) / g.total, 'lg')}<span class="node-num">${n}/${g.total}</span></div>
+      <h4>Historial</h4>${h.length ? `<div class="history">${h.map(w => `
+        <span class="muted">Sem. ${fmtDay(w.week)}</span>${bar(Math.min(w.n, g.total) / g.total)}
+        <span class="muted">${w.n}/${g.total}${w.n >= g.total ? ' ✓' : ''}</span>`).join('')}</div>`
+      : `<p class="small muted">El historial aparecerá a partir del próximo lunes.</p>`}`;
+  } else {
+    const n = g.mastered ? g.total : Math.min(entriesFor(g).length, g.total);
+    body += `<h4>Progreso</h4><div class="node-head">${bar(n / g.total, 'lg')}<span class="node-num">${n}/${g.total}</span></div>`;
+    if (!complete && !locked && n >= g.total) body += `<button class="btn mastery" data-act="master-goal" data-id="${g.id}">Marcar como dominada</button>`;
+    if (complete && dependentsUntouched(g)) body += `<button class="btn ghost sm" style="margin-top:8px" data-act="unmaster-goal" data-id="${g.id}">Quitar dominada</button>`;
   }
-  return `<li class="node">
-    <div class="node-head">
-      <b class="node-name">${esc(g.name)}</b>${bar(p.done, p.total, 'lg')}<span class="node-num">${pct(p.done, p.total)}%</span>
-    </div>
-    <div class="small muted" style="margin:2px 0 4px">${p.label} · ${g.type}</div>
-    ${children}
-  </li>`;
+
+  if (pre && !locked) body += `<p class="small muted" style="margin-top:12px">Viene de: <a href="#" data-act="node" data-key="g:${pre.id}">${esc(pre.name)}</a></p>`;
+  if (deps.length) body += `<h4>Desbloquea</h4><div class="row wrap">${deps.map(d =>
+    `<a href="#" class="chip link" data-act="node" data-key="g:${d.id}">${isUnlocked(d) ? '' : '🔒 '}${esc(d.name)}</a>`).join('')}</div>`;
+
+  return `<h2>${esc(g.name)}</h2><div class="row wrap">${chips}</div>${body}
+    <div class="row" style="margin-top:14px"><button class="btn" style="flex:1" data-act="edit" data-id="${g.id}">Editar meta</button></div>`;
 }
 
 /* ===================== Pantalla: Metas ===================== */
 function renderMetas() {
   $('#subtitle').textContent = 'Crear, editar y borrar';
-  const list = groupByArea(state.goals).map(({ area, goals }) => `
-    <div class="area-title" style="--c:${areaColor(area)}"><span class="dot"></span>${esc(area)}</div>
-    ${goals.map(g => `
-      <section class="card">
-        <div class="row between">
-          <div>
-            <h3>${esc(g.name)}</h3>
-            <div class="small muted">${g.type === 'semanal' ? 'Semanal' : 'Acumulada'} · ${g.total} ${esc(unit(g.area, g.total))}${hasTopics(g) ? ` por tema · ${g.topics.length} temas` : ''}</div>
+  const list = PILLARS.map(P => {
+    const areas = state.areas.filter(a => a.pillar === P.id && goalsInArea(a.name).length);
+    if (!areas.length) return '';
+    return `<h3 class="pillar-title" style="--pc:${P.color}">${P.icon} ${P.name}</h3>` + areas.map(a => `
+      <div class="area-title" style="--c:${areaColor(a.name)}"><span class="dot"></span>${areaIcon(a.name)} ${esc(a.name)}</div>
+      ${goalsInArea(a.name).map(g => {
+        const pre = prereqOf(g);
+        const desc = [g.type === 'semanal' ? 'Semanal' : 'Acumulada',
+          `${g.total} ${esc(unit(g.area, g.total))}${hasTopics(g) ? ` por tema · ${g.topics.length} temas` : ''}`,
+          g.group && `rama ${esc(g.group)}`, pre && `requiere ${esc(pre.name)}`].filter(Boolean).join(' · ');
+        return `<section class="card">
+          <div class="row between">
+            <div style="min-width:0"><h3>${esc(g.name)}</h3><div class="small muted">${desc}</div></div>
+            <div class="row" style="flex:none">
+              <button class="btn sm" data-act="edit" data-id="${g.id}">Editar</button>
+              <button class="btn danger sm" data-act="delete" data-id="${g.id}">Borrar</button>
+            </div>
           </div>
-          <div class="row">
-            <button class="btn sm" data-act="edit" data-id="${g.id}">Editar</button>
-            <button class="btn danger sm" data-act="delete" data-id="${g.id}">Borrar</button>
-          </div>
-        </div>
-      </section>`).join('')}
-  `).join('');
+        </section>`;
+      }).join('')}`).join('');
+  }).join('');
+
+  const areasHtml = PILLARS.map(P => `
+    <div class="small muted" style="margin:8px 0 4px">${P.icon} ${P.name}</div>
+    <div class="row wrap">${state.areas.filter(a => a.pillar === P.id).map(a => `
+      <span class="tag area-tag"><span class="dot" style="--c:${areaColor(a.name)}"></span>${esc(a.name)}
+        ${AREAS_INICIALES.some(x => x.name === a.name) || goalsInArea(a.name).length ? '' :
+          `<button class="btn danger sm" style="padding:0 2px" data-act="del-area" data-area="${esc(a.name)}" aria-label="Borrar área">×</button>`}
+      </span>`).join('')}</div>`).join('');
 
   return `
     <button class="btn primary block" data-act="new" style="margin-top:8px">+ Nueva meta</button>
     ${list || '<p class="empty muted">No hay metas.</p>'}
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Áreas</div>
     <section class="card">
-      <div class="row wrap">${state.areas.map(a => `
-        <span class="tag" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px">
-          <span class="dot" style="--c:${areaColor(a)}"></span>${esc(a)}
-          ${AREAS_INICIALES.includes(a) || state.goals.some(g => g.area === a) ? '' :
-            `<button class="btn danger sm" style="padding:0 2px" data-act="del-area" data-area="${esc(a)}" aria-label="Borrar área">×</button>`}
-        </span>`).join('')}
-      </div>
-      <button class="btn ghost sm" data-act="add-area" style="margin-top:8px">+ Añadir área</button>
+      ${areasHtml}
+      <form id="areaForm" class="row" style="margin-top:12px">
+        <input name="areaName" placeholder="Nueva área" maxlength="30" style="flex:1;min-width:0" autocomplete="off">
+        <select name="areaPillar">${PILLARS.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select>
+        <button class="btn sm" type="submit">Añadir</button>
+      </form>
     </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Copia de seguridad</div>
     <section class="card">
@@ -310,7 +589,7 @@ function renderMetas() {
         <button class="btn" data-act="import" style="flex:1">Importar copia</button>
       </div>
     </section>
-    <p class="small muted" style="text-align:center">${state.log.length} casillas marcadas en total</p>`;
+    <p class="small muted center">${state.log.length} casillas marcadas en total</p>`;
 }
 
 /* ===================== Formulario de meta ===================== */
@@ -319,7 +598,29 @@ const form = $('#goalForm');
 const dlg = $('#dlg');
 
 function fillAreaSelect(selected) {
-  form.area.innerHTML = state.areas.map(a => `<option ${a === selected ? 'selected' : ''}>${esc(a)}</option>`).join('');
+  form.area.innerHTML = PILLARS.map(P => `<optgroup label="${P.name}">${state.areas.filter(a => a.pillar === P.id)
+    .map(a => `<option ${a.name === selected ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>`).join('');
+}
+
+function fillGroupList() {
+  const groups = [...new Set(goalsInArea(form.area.value).map(g => g.group).filter(Boolean))];
+  $('#groupList').innerHTML = groups.map(g => `<option value="${esc(g)}">`).join('');
+}
+
+/** Opciones de prerrequisito: metas acumuladas que no creen un ciclo. */
+function fillRequiresSelect(selectedId) {
+  const banned = new Set();
+  if (editingId) {
+    banned.add(editingId);
+    const stack = [editingId];
+    while (stack.length) {
+      const x = stack.pop();
+      for (const g of state.goals) if (g.requires === x && !banned.has(g.id)) { banned.add(g.id); stack.push(g.id); }
+    }
+  }
+  const opts = state.goals.filter(g => g.type === 'acumulada' && !banned.has(g.id));
+  form.requires.innerHTML = `<option value="">— Ninguna (disponible desde ya) —</option>` +
+    opts.map(g => `<option value="${g.id}" ${g.id === selectedId ? 'selected' : ''}>${esc(g.name)} (${esc(g.area)})</option>`).join('');
 }
 
 function refreshFormHints() {
@@ -329,17 +630,21 @@ function refreshFormHints() {
   $('#totalLabel').textContent = form.type.value === 'semanal' ? 'Casillas por semana'
     : withTopics ? 'Casillas por tema' : 'Total de casillas';
   $('#unitHint').textContent = `1 casilla = 1 ${unit(form.area.value, 1)}.` +
-    (form.type.value === 'semanal' ? ' Se reinicia cada lunes y se guarda el historial.' : ' Se acumula.');
+    (form.type.value === 'semanal' ? ' Se reinicia cada lunes y se guarda el historial.' : ' Se acumula; al llenarla la marcas como dominada.');
 }
 
-function openForm(g = null) {
+function openForm(g = null, preset = {}) {
   editingId = g ? g.id : null;
+  if (sheet.open) sheet.close();
   $('#dlgTitle').textContent = g ? 'Editar meta' : 'Nueva meta';
-  fillAreaSelect(g ? g.area : state.areas[0]);
+  fillAreaSelect(g ? g.area : preset.area || orderedAreas()[0].name);
   form.name.value = g ? g.name : '';
+  form.group.value = g ? g.group : preset.group || '';
   form.type.value = g ? g.type : (TIPO_POR_AREA[form.area.value] || 'acumulada');
   form.total.value = g ? g.total : (form.type.value === 'semanal' ? 4 : 10);
   form.topics.value = g && g.topics ? g.topics.map(t => t.name).join('\n') : '';
+  fillGroupList();
+  fillRequiresSelect(g ? g.requires : preset.requires || null);
   refreshFormHints();
   dlg.showModal();
 }
@@ -349,6 +654,7 @@ form.area.addEventListener('change', () => {
     form.type.value = TIPO_POR_AREA[form.area.value];
     form.total.value = form.type.value === 'semanal' ? 4 : 10;
   }
+  fillGroupList();
   refreshFormHints();
 });
 form.type.addEventListener('change', () => {
@@ -361,9 +667,11 @@ $('#cancelBtn').addEventListener('click', () => dlg.close());
 form.addEventListener('submit', e => {
   e.preventDefault();
   const name = form.name.value.trim();
-  const total = Math.max(1, Math.min(200, parseInt(form.total.value, 10) || 1));
   if (!name) return;
+  const total = Math.max(1, Math.min(200, parseInt(form.total.value, 10) || 1));
   const type = form.type.value;
+  const group = form.group.value.trim();
+  const requires = form.requires.value || null;
   const names = type === 'acumulada'
     ? [...new Set(form.topics.value.split('\n').map(s => s.trim()).filter(Boolean))] : [];
 
@@ -371,13 +679,16 @@ form.addEventListener('submit', e => {
   // Conserva id y estado "dominado" de los temas que mantienen su nombre
   const oldTopics = existing?.topics || [];
   const topics = names.map(n => oldTopics.find(t => t.name === n) || { id: uid(), name: n, mastered: null });
+  const fields = { name, area: form.area.value, group, requires, type, total, topics };
 
   if (existing) {
-    Object.assign(existing, { name, area: form.area.value, type, total, topics });
+    Object.assign(existing, fields);
+    // Una meta semanal no se puede completar: lo que dependía de ella queda libre
+    if (type === 'semanal') dependentsOf(existing).forEach(d => { d.requires = null; });
     toast('Meta actualizada');
   } else {
-    state.goals.push({ id: uid(), name, area: form.area.value, type, total, topics });
-    toast('Meta creada');
+    state.goals.push({ id: uid(), mastered: null, ...fields });
+    toast(requires ? 'Meta creada (bloqueada hasta dominar la anterior)' : 'Meta creada');
   }
   save(); dlg.close(); render();
 });
@@ -407,13 +718,13 @@ $('#importFile').addEventListener('change', async e => {
     const data = parsed.data || parsed;
     if (!isValid(data)) throw new Error('Formato no válido');
     if (!confirm(`¿Reemplazar tus datos actuales por esta copia?\n(${data.goals.length} metas, ${data.log.length} casillas)`)) return;
-    state = data; save(); render(); toast('Copia importada');
+    state = migrate(data); save(); render(); toast('Copia importada');
   } catch (err) {
     alert('No se pudo importar: ' + err.message);
   }
 });
 
-/* ===================== Navegación y eventos ===================== */
+/* ===================== Navegación y acciones ===================== */
 let tab = 'hoy';
 const TITLES = { hoy: 'Hoy', progreso: 'Progreso', metas: 'Metas' };
 const RENDER = { hoy: renderHoy, progreso: renderProgreso, metas: renderMetas };
@@ -422,49 +733,79 @@ function render() {
   $('#title').textContent = TITLES[tab];
   $('#view').innerHTML = RENDER[tab]();
   document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  if (tab === 'progreso') {
+    const sc = $('#treeScroll');
+    if (sc) sc.scrollLeft = (sc.scrollWidth - sc.clientWidth) / 2;
+  }
+  if (sheet.open) renderSheet();
 }
+
+function goTab(t) { tab = t; render(); window.scrollTo(0, 0); }
 
 document.querySelector('.tabbar').addEventListener('click', e => {
   const b = e.target.closest('button[data-tab]');
-  if (!b) return;
-  tab = b.dataset.tab; render(); window.scrollTo(0, 0);
+  if (b) goTab(b.dataset.tab);
 });
 
-$('#view').addEventListener('click', e => {
+function handleAction(e) {
   const el = e.target.closest('[data-act]');
   if (!el) return;
+  if (el.tagName === 'A') e.preventDefault();
   const g = el.dataset.id ? goalById(el.dataset.id) : null;
   switch (el.dataset.act) {
     case 'mark': mark(g); buzz(); break;
     case 'unmark': unmark(g); buzz(); toast('Casilla desmarcada'); break;
     case 'master': {
       const t = g.topics.find(x => x.id === el.dataset.topic);
-      setMastered(g, t.id, true);
+      t.mastered = dayKey(); save();
       const next = activeTopic(g);
-      toast(next ? `¡${t.name} dominado! Desbloqueado: ${next.name}` : `¡${g.name} completado!`);
+      if (next) toast(`¡${t.name} dominado! Desbloqueado: ${next.name}`); else unlockToast(g);
       break;
     }
-    case 'unmaster': setMastered(g, el.dataset.topic, false); toast('Tema vuelve a estar activo'); break;
-    case 'go-metas': tab = 'metas'; break;
+    case 'unmaster': {
+      const t = g.topics.find(x => x.id === el.dataset.topic);
+      t.mastered = null; save(); toast('El tema vuelve a estar activo'); break;
+    }
+    case 'master-goal': g.mastered = dayKey(); save(); unlockToast(g); break;
+    case 'unmaster-goal': g.mastered = null; save(); toast('La meta vuelve a estar activa'); break;
+    case 'pillar': pillarSel = el.dataset.p; localStorage.setItem('metas.pilar', pillarSel); break;
+    case 'node': openSheet(el.dataset.key); return;
+    case 'close-sheet': sheet.close(); return;
+    case 'add-here': openForm(null, { area: el.dataset.area, group: el.dataset.group }); return;
+    case 'go-metas': goTab('metas'); return;
+    case 'go-progreso': goTab('progreso'); return;
     case 'new': openForm(); return;
     case 'edit': openForm(g); return;
-    case 'delete':
+    case 'delete': {
       if (!confirm(`¿Borrar «${g.name}» y todas sus casillas marcadas?`)) return;
+      // Lo que dependía de esta meta pasa a depender de su prerrequisito
+      dependentsOf(g).forEach(d => { d.requires = g.requires; });
       state.goals = state.goals.filter(x => x.id !== g.id);
       state.log = state.log.filter(x => x.g !== g.id);
       save(); toast('Meta borrada'); break;
-    case 'add-area': {
-      const name = (prompt('Nombre de la nueva área') || '').trim();
-      if (!name) return;
-      if (state.areas.some(a => a.toLowerCase() === name.toLowerCase())) { toast('Esa área ya existe'); return; }
-      state.areas.push(name); save(); break;
     }
-    case 'del-area':
-      state.areas = state.areas.filter(a => a !== el.dataset.area); save(); break;
+    case 'del-area': state.areas = state.areas.filter(a => a.name !== el.dataset.area); save(); break;
     case 'export': exportData(); return;
     case 'import': $('#importFile').click(); return;
+    default: return;
   }
   render();
+}
+
+$('#view').addEventListener('click', handleAction);
+sheet.addEventListener('click', e => {
+  if (e.target === sheet) { sheet.close(); return; }   // toque fuera de la hoja
+  handleAction(e);
+});
+
+$('#view').addEventListener('submit', e => {
+  if (e.target.id !== 'areaForm') return;
+  e.preventDefault();
+  const name = e.target.areaName.value.trim();
+  if (!name) return;
+  if (state.areas.some(a => a.name.toLowerCase() === name.toLowerCase())) { toast('Esa área ya existe'); return; }
+  state.areas.push({ name, pillar: e.target.areaPillar.value });
+  save(); render(); toast('Área añadida');
 });
 
 // Si la app queda abierta y cambia el día o la semana, refresca al volver
