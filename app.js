@@ -24,11 +24,6 @@ const AREA_ICON = {
   'Aprendizaje': '💡', 'Lectura': '📚', 'Ejercicio': '🏋️', 'Alimentación': '🥗',
   'Familia': '🏠', 'Amigos': '🤝', 'Novia': '❤️'
 };
-const AREA_COLORS = {
-  'Aprendizaje': '#2563eb', 'Lectura': '#0891b2', 'Ejercicio': '#ea580c', 'Alimentación': '#16a34a',
-  'Familia': '#9333ea', 'Amigos': '#ca8a04', 'Novia': '#e11d48'
-};
-const EXTRA_COLORS = ['#4f46e5', '#be185d', '#65a30d', '#0d9488', '#b45309'];
 // Qué vale una casilla según el área
 const UNIDAD = {
   'Aprendizaje': ['bloque de 50 min', 'bloques de 50 min'],
@@ -125,6 +120,19 @@ let state = load();
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
 save();
 
+/* ===================== Tema ===================== */
+function setTheme(t) {
+  localStorage.setItem('metas.tema', t);
+  document.documentElement.dataset.theme = t;
+  // La barra de estado del iPhone toma el color de fondo del tema
+  requestAnimationFrame(() => {
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
+  });
+}
+setTheme(localStorage.getItem('metas.tema') || 'auto');
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => setTheme(localStorage.getItem('metas.tema') || 'auto'));
+
 /* ===================== Fechas ===================== */
 const pad = n => String(n).padStart(2, '0');
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -142,8 +150,8 @@ const areaOf = name => state.areas.find(a => a.name === name);
 const pillarOfArea = name => pillarById(areaOf(name)?.pillar);
 const orderedAreas = () => PILLARS.flatMap(p => state.areas.filter(a => a.pillar === p.id));
 const areaIcon = name => AREA_ICON[name] || '✦';
-const areaColor = name => AREA_COLORS[name] ||
-  EXTRA_COLORS[Math.max(0, state.areas.findIndex(a => a.name === name)) % EXTRA_COLORS.length];
+// Fuera del árbol, cada área usa el color de su pilar en la paleta del tema
+const areaColor = name => `var(--c-${areaOf(name)?.pillar || 'conocimiento'})`;
 const unit = (area, n) => { const u = UNIDAD[area] || ['casilla', 'casillas']; return n === 1 ? u[0] : u[1]; };
 
 /* ===================== Lógica de metas ===================== */
@@ -707,7 +715,7 @@ function renderMetas() {
   const list = PILLARS.map(P => {
     const areas = state.areas.filter(a => a.pillar === P.id && goalsInArea(a.name).length);
     if (!areas.length) return '';
-    return `<h3 class="pillar-title" style="--pc:${P.color}">${P.icon} ${P.name}</h3>` + areas.map(a => `
+    return `<h3 class="pillar-title" style="--pc:var(--c-${P.id})">${P.icon} ${P.name}</h3>` + areas.map(a => `
       <div class="area-title" style="--c:${areaColor(a.name)}"><span class="dot"></span>${areaIcon(a.name)} ${esc(a.name)}</div>
       ${goalsInArea(a.name).map(g => {
         const pre = prereqOf(g);
@@ -746,6 +754,12 @@ function renderMetas() {
         <button class="btn sm" type="submit">Añadir</button>
       </form>
     </section>
+    <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Apariencia</div>
+    <section class="card">
+      <div class="seg" style="margin:0">${[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro']].map(([k, l]) =>
+        `<button class="${(localStorage.getItem('metas.tema') || 'auto') === k ? 'sel' : ''}" data-act="theme" data-theme="${k}">${l}</button>`).join('')}</div>
+      <p class="small muted" style="margin:8px 0 0">Automático sigue el modo claro u oscuro del iPhone. El árbol de Progreso conserva sus colores de bosque.</p>
+    </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Copia de seguridad</div>
     <section class="card">
       <p class="small muted" style="margin-top:0">Tus datos solo viven en este iPhone. Exporta una copia de vez en cuando.</p>
@@ -756,6 +770,291 @@ function renderMetas() {
     </section>
     <p class="small muted center">${state.log.length} casillas marcadas en total</p>`;
 }
+
+/* ===================== Pantalla: Estadísticas y seguimiento de hábitos ===================== */
+let statsMode = localStorage.getItem('metas.statsMode') || 'semana';   // 'semana' | 'mes'
+let statsOffset = 0;                                                     // 0 = periodo actual, -1 = anterior...
+const DOW = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const PILLAR_VAR = id => `var(--c-${id})`;
+const addDays = (k, n) => { const d = parseDay(k); d.setDate(d.getDate() + n); return dayKey(d); };
+const sum = arr => arr.reduce((a, b) => a + b, 0);
+
+function periodDays(mode, off) {
+  const today = new Date();
+  if (mode === 'semana') {
+    const start = addDays(weekKey(today), off * 7);
+    return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  }
+  const first = new Date(today.getFullYear(), today.getMonth() + off, 1);
+  const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  return Array.from({ length: n }, (_, i) => dayKey(new Date(first.getFullYear(), first.getMonth(), i + 1)));
+}
+function periodLabel(mode, days) {
+  if (mode === 'mes') {
+    const s = parseDay(days[0]).toLocaleDateString('es', { month: 'long', year: 'numeric' });
+    return s[0].toUpperCase() + s.slice(1);
+  }
+  return `${fmtDay(days[0])} – ${fmtDay(days[6])}`;
+}
+
+/** Casillas por día y por pilar. */
+function dayCounts(days) {
+  const m = Object.fromEntries(days.map(d => [d, { conocimiento: 0, cuerpo: 0, social: 0, total: 0 }]));
+  for (const e of state.log) {
+    if (!m[e.d]) continue;
+    const g = goalById(e.g);
+    if (!g) continue;
+    m[e.d][pillarOfArea(g.area).id]++; m[e.d].total++;
+  }
+  return m;
+}
+const marksOn = (g, d) => state.log.filter(e => e.g === g.id && e.d === d).length;
+const marksInWeek = (g, w) => state.log.filter(e => e.g === g.id && weekKey(parseDay(e.d)) === w).length;
+
+/** Racha: días seguidos con al menos una casilla (hoy sin marcar no rompe la racha). */
+function streaks() {
+  const days = new Set(state.log.map(e => e.d));
+  let cur = 0, k = dayKey();
+  if (!days.has(k)) k = addDays(k, -1);
+  while (days.has(k)) { cur++; k = addDays(k, -1); }
+  let best = 0, run = 0, prev = null;
+  for (const d of [...days].sort()) { run = prev && addDays(prev, 1) === d ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  return { cur, best };
+}
+
+/** % de metas semanales cumplidas en las semanas del periodo que ya empezaron. */
+function weeklyCompliance(days) {
+  const weeks = [...new Set(days.map(d => weekKey(parseDay(d))))].filter(w => w <= dayKey());
+  let ok = 0, tot = 0;
+  for (const g of state.goals.filter(x => x.type === 'semanal')) {
+    for (const w of weeks) { tot++; if (marksInWeek(g, w) >= g.total) ok++; }
+  }
+  return tot ? { ok, tot, f: ok / tot } : null;
+}
+
+/* ----- Marcar desde el seguidor (también días pasados) ----- */
+function canMarkOn(g, d) {
+  if (d > dayKey() || !isUnlocked(g) || isComplete(g)) return false;
+  if (g.type === 'semanal') return marksInWeek(g, weekKey(parseDay(d))) < g.total;
+  return entriesFor(g).length < g.total;
+}
+function toggleCell(g, d) {
+  const here = state.log.filter(e => e.g === g.id && e.d === d);
+  if (here.length) {
+    if (isComplete(g)) { toast('Esta meta ya está dominada'); return; }
+    const removable = here.filter(e => !e.t || !g.topics.find(t => t.id === e.t)?.mastered);
+    if (!removable.length) { toast('Esa casilla pertenece a un tema ya dominado'); return; }
+    const last = removable.reduce((a, b) => (b.ts > a.ts ? b : a));
+    state.log = state.log.filter(e => e.id !== last.id);
+  } else {
+    if (d > dayKey()) return;
+    if (!canMarkOn(g, d)) {
+      toast(!isUnlocked(g) ? 'Meta bloqueada' : g.type === 'semanal' ? 'Ya cumpliste esa semana' : 'La barra ya está llena');
+      return;
+    }
+    state.log.push({ id: uid(), g: g.id, t: hasTopics(g) ? activeTopic(g).id : null, d, ts: Date.now() });
+  }
+  save(); buzz();
+}
+
+/* ----- Gráficos (SVG a mano, sin librerías) ----- */
+const chartWidth = () => Math.max(260, Math.min(window.innerWidth, 640) - 28 - 30);
+function niceMax(n) {
+  const steps = [2, 4, 6, 8, 10, 12, 16, 20, 24, 30, 40, 50, 60, 80, 100];
+  return steps.find(s => s >= n) || Math.ceil(n / 50) * 50;
+}
+/** Barra con las esquinas superiores redondeadas (el extremo del dato). */
+function topRounded(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h);
+  return `M${f1(x)},${f1(y + h)} V${f1(y + r)} Q${f1(x)},${f1(y)} ${f1(x + r)},${f1(y)} H${f1(x + w - r)} Q${f1(x + w)},${f1(y)} ${f1(x + w)},${f1(y + r)} V${f1(y + h)}Z`;
+}
+const longDay = d => { const s = parseDay(d).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }); return s[0].toUpperCase() + s.slice(1); };
+
+function chartDaily(days, counts) {
+  const W = chartWidth(), H = 180, L = 28, B = 24, T = 10;
+  const yMax = niceMax(Math.max(1, ...days.map(d => counts[d].total)));
+  const pw = W - L - 2, ph = H - T - B;
+  const step = pw / days.length, bw = Math.max(5, Math.min(24, step * .64));
+  const today = dayKey();
+  const y = v => T + ph - v / yMax * ph;
+  let g = '';
+  for (const v of [0, yMax / 2, yMax]) {
+    g += `<line x1="${L}" x2="${W}" y1="${f1(y(v))}" y2="${f1(y(v))}" class="grid ${v === 0 ? 'base' : ''}"/>`;
+    if (Number.isInteger(v)) g += `<text x="${L - 6}" y="${f1(y(v) + 4)}" class="ax" text-anchor="end">${v}</text>`;
+  }
+  days.forEach((d, i) => {
+    const cx = L + step * (i + .5), c = counts[d];
+    let base = y(0);
+    const segs = PILLARS.map(p => ({ id: p.id, v: c[p.id] })).filter(s => s.v > 0);
+    segs.forEach((s, j) => {
+      const h = s.v / yMax * ph;
+      const top = j === segs.length - 1;
+      const hh = Math.max(1, h - (j > 0 ? 2 : 0));    // 2px de separación entre segmentos
+      g += top
+        ? `<path d="${topRounded(cx - bw / 2, base - hh - (j > 0 ? 2 : 0), bw, hh, 4)}" style="fill:${PILLAR_VAR(s.id)}"/>`
+        : `<rect x="${f1(cx - bw / 2)}" y="${f1(base - hh - (j > 0 ? 2 : 0))}" width="${f1(bw)}" height="${f1(hh)}" style="fill:${PILLAR_VAR(s.id)}"/>`;
+      base -= h;
+    });
+    const showLabel = days.length <= 7 || [1, 5, 10, 15, 20, 25].includes(i + 1) || i === days.length - 1;
+    if (showLabel) g += `<text x="${f1(cx)}" y="${H - 6}" class="ax ${d === today ? 'today' : ''}" text-anchor="middle">${days.length <= 7 ? DOW[i] : i + 1}</text>`;
+    const tip = `${longDay(d)} · ${c.total} casilla${c.total === 1 ? '' : 's'}|` + PILLARS.map(p => `${p.name}: ${c[p.id]}`).join('|');
+    g += `<rect x="${f1(L + step * i)}" y="${T}" width="${f1(step)}" height="${ph + B}" class="hit" data-tip="${esc(tip)}"/>`;
+  });
+  return `<svg class="chart" width="${W}" height="${H}" role="img" aria-label="Casillas por día">${g}</svg>`;
+}
+
+function chartTrend() {
+  // Total de casillas por semana, últimas 8 semanas (una sola serie)
+  const weeks = Array.from({ length: 8 }, (_, i) => addDays(weekKey(), (i - 7) * 7));
+  const totals = weeks.map(w => state.log.filter(e => goalById(e.g) && weekKey(parseDay(e.d)) === w).length);
+  const W = chartWidth(), H = 150, L = 28, B = 24, T = 16;
+  const yMax = niceMax(Math.max(1, ...totals));
+  const pw = W - L - 2, ph = H - T - B, step = pw / 8, bw = Math.min(26, step * .6);
+  const y = v => T + ph - v / yMax * ph;
+  const maxI = totals.indexOf(Math.max(...totals));
+  let g = '';
+  for (const v of [0, yMax]) {
+    g += `<line x1="${L}" x2="${W}" y1="${f1(y(v))}" y2="${f1(y(v))}" class="grid ${v === 0 ? 'base' : ''}"/>`;
+    g += `<text x="${L - 6}" y="${f1(y(v) + 4)}" class="ax" text-anchor="end">${v}</text>`;
+  }
+  totals.forEach((t, i) => {
+    const cx = L + step * (i + .5);
+    if (t > 0) g += `<path d="${topRounded(cx - bw / 2, y(t), bw, y(0) - y(t), 4)}" class="${i === 7 ? 'cur' : 'past'}"/>`;
+    // Etiquetas selectivas: solo la semana actual y la mejor
+    if ((i === 7 || i === maxI) && t > 0) g += `<text x="${f1(cx)}" y="${f1(y(t) - 5)}" class="val" text-anchor="middle">${t}</text>`;
+    g += `<text x="${f1(cx)}" y="${H - 6}" class="ax" text-anchor="middle">${i === 7 ? 'Esta' : fmtDay(weeks[i], { day: 'numeric' })}</text>`;
+    g += `<rect x="${f1(L + step * i)}" y="${T}" width="${f1(step)}" height="${ph + B}" class="hit"
+      data-tip="${esc(`Semana del ${fmtDay(weeks[i])}|${t} casilla${t === 1 ? '' : 's'}`)}"/>`;
+  });
+  return `<svg class="chart trend" width="${W}" height="${H}" role="img" aria-label="Casillas por semana">${g}</svg>`;
+}
+
+function pillarBars(days, counts) {
+  const tot = Object.fromEntries(PILLARS.map(p => [p.id, sum(days.map(d => counts[d][p.id]))]));
+  const max = Math.max(1, ...Object.values(tot));
+  return `<div class="hbars">${PILLARS.map(p => `
+    <div class="hb-row" data-tip="${esc(`${p.name}|${tot[p.id]} casillas en el periodo`)}">
+      <span class="hb-name">${p.icon} ${p.name}</span>
+      <span class="hb-track"><i style="width:${(tot[p.id] / max * 100).toFixed(1)}%;background:${PILLAR_VAR(p.id)}"></i></span>
+      <span class="hb-val">${tot[p.id]}</span>
+    </div>`).join('')}</div>`;
+}
+
+function habitTracker(days) {
+  const today = dayKey();
+  const goals = PILLARS.flatMap(P => state.areas.filter(a => a.pillar === P.id).flatMap(a => goalsInArea(a.name)))
+    .filter(g => isUnlocked(g) && (!isComplete(g) || days.some(d => marksOn(g, d))));
+  if (!goals.length) return `<p class="muted small">No hay metas activas para seguir.</p>`;
+  const month = days.length > 7;
+  const head = `<div class="ht-row ht-head"><span class="ht-name"></span>${days.map((d, i) =>
+    `<span class="ht-day ${d === today ? 'today' : ''}">${month ? i + 1 : DOW[i]}</span>`).join('')}<span class="ht-tot">Total</span></div>`;
+  const rows = goals.map(g => {
+    const pid = pillarOfArea(g.area).id;
+    const n = sum(days.map(d => marksOn(g, d)));
+    const target = g.type === 'semanal' && !month ? `/${g.total}` : '';
+    const done = g.type === 'semanal' && !month && n >= g.total;
+    return `<div class="ht-row" style="--c:${PILLAR_VAR(pid)}">
+      <span class="ht-name" title="${esc(g.name)}"><span class="dot"></span><span class="ht-txt">${esc(g.name)}</span></span>
+      ${days.map(d => {
+        const k = marksOn(g, d);
+        const future = d > today;
+        return `<button class="ht-cell ${k ? 'on' : ''} ${d === today ? 'today' : ''}" ${future ? 'disabled' : ''}
+          data-act="cell" data-id="${g.id}" data-day="${d}" aria-label="${esc(g.name)}, ${longDay(d)}: ${k}">${k > 1 ? k : k ? '✓' : ''}</button>`;
+      }).join('')}
+      <span class="ht-tot ${done ? 'done' : ''}">${n}${target}${done ? ' ✓' : ''}</span>
+    </div>`;
+  }).join('');
+  return `<div class="ht-scroll ${month ? 'month' : ''}"><div class="ht">${head}${rows}</div></div>`;
+}
+
+function renderStats() {
+  $('#subtitle').textContent = 'Estadísticas y seguimiento de hábitos';
+  const days = periodDays(statsMode, statsOffset);
+  const counts = dayCounts(days);
+  const prevDays = periodDays(statsMode, statsOffset - 1);
+  const prevCounts = dayCounts(prevDays);
+  const total = sum(days.map(d => counts[d].total));
+  const prevTotal = sum(prevDays.map(d => prevCounts[d].total));
+  const today = dayKey();
+  const elapsed = days.filter(d => d <= today).length;
+  const active = days.filter(d => d <= today && counts[d].total > 0).length;
+  const st = streaks();
+  const comp = weeklyCompliance(days);
+  const delta = total - prevTotal;
+  const unitP = statsMode === 'semana' ? 'semana' : 'mes';
+
+  const kpi = (label, value, note) => `<div class="kpi"><span class="kpi-label">${label}</span><span class="kpi-value">${value}</span><span class="kpi-note">${note}</span></div>`;
+  const table = `<details class="tview"><summary>Ver como tabla</summary><table>
+    <thead><tr><th>Día</th>${PILLARS.map(p => `<th>${p.name}</th>`).join('')}<th>Total</th></tr></thead>
+    <tbody>${days.filter(d => d <= today).map(d => `<tr><td>${longDay(d)}</td>${PILLARS.map(p => `<td>${counts[d][p.id]}</td>`).join('')}<td><b>${counts[d].total}</b></td></tr>`).join('')}</tbody>
+  </table></details>`;
+
+  return `
+    <div class="seg" role="tablist">
+      <button class="${statsMode === 'semana' ? 'sel' : ''}" data-act="stats-mode" data-mode="semana">Semanal</button>
+      <button class="${statsMode === 'mes' ? 'sel' : ''}" data-act="stats-mode" data-mode="mes">Mensual</button>
+    </div>
+    <div class="period-nav">
+      <button class="btn sm" data-act="stats-nav" data-dir="-1" aria-label="Periodo anterior">‹</button>
+      <b>${periodLabel(statsMode, days)}</b>
+      <button class="btn sm" data-act="stats-nav" data-dir="1" aria-label="Periodo siguiente" ${statsOffset >= 0 ? 'disabled' : ''}>›</button>
+    </div>
+
+    <div class="kpis">
+      ${kpi('Casillas', total, prevTotal || total ? `${delta > 0 ? '▲' : delta < 0 ? '▼' : '='} ${Math.abs(delta)} vs ${unitP} anterior` : `en este ${unitP}`)}
+      ${kpi('Días activos', `${active}<small>/${elapsed}</small>`, elapsed ? `${pct(active / elapsed)}% de los días` : 'aún no empieza')}
+      ${kpi('Racha', `${st.cur}<small> día${st.cur === 1 ? '' : 's'}</small>`, `mejor: ${st.best} día${st.best === 1 ? '' : 's'}`)}
+      ${kpi('Metas semanales', comp ? `${pct(comp.f)}%` : '—', comp ? `${comp.ok} de ${comp.tot} cumplidas` : 'sin metas semanales')}
+    </div>
+
+    <section class="card">
+      <h3>Seguimiento de hábitos</h3>
+      <p class="small muted" style="margin:2px 0 10px">Toca una casilla para marcar o desmarcar ese día.</p>
+      ${habitTracker(days)}
+    </section>
+
+    <section class="card">
+      <div class="row between"><h3>Casillas por día</h3></div>
+      <div class="legend-row">${PILLARS.map(p => `<span><i style="background:${PILLAR_VAR(p.id)}"></i>${p.name}</span>`).join('')}</div>
+      ${chartDaily(days, counts)}
+      ${table}
+    </section>
+
+    <section class="card">
+      <h3>Por pilar</h3>
+      <p class="small muted" style="margin:2px 0 10px">Casillas en el periodo</p>
+      ${pillarBars(days, counts)}
+    </section>
+
+    <section class="card">
+      <h3>Últimas 8 semanas</h3>
+      <p class="small muted" style="margin:2px 0 6px">Casillas marcadas por semana</p>
+      ${chartTrend()}
+    </section>`;
+}
+
+/* ----- Tooltip (toque o puntero) ----- */
+const tipEl = () => $('#tip');
+function showTip(el, x, y) {
+  const [title, ...lines] = el.dataset.tip.split('|');
+  const t = tipEl();
+  t.innerHTML = `<b>${esc(title)}</b>${lines.map(l => `<span>${esc(l)}</span>`).join('')}`;
+  t.classList.add('show');
+  const r = t.getBoundingClientRect();
+  t.style.left = Math.max(8, Math.min(window.innerWidth - r.width - 8, x - r.width / 2)) + 'px';
+  t.style.top = Math.max(8, y - r.height - 14) + 'px';
+}
+const hideTip = () => tipEl().classList.remove('show');
+$('#view').addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse') return;
+  const el = e.target.closest('[data-tip]');
+  if (el) showTip(el, e.clientX, e.clientY); else hideTip();
+});
+$('#view').addEventListener('click', e => {
+  const el = e.target.closest('[data-tip]');
+  if (el) showTip(el, e.clientX, e.clientY); else hideTip();
+}, true);
+window.addEventListener('scroll', hideTip, { passive: true });
 
 /* ===================== Formulario de meta ===================== */
 let editingId = null;
@@ -893,8 +1192,8 @@ $('#importFile').addEventListener('change', async e => {
 
 /* ===================== Navegación y acciones ===================== */
 let tab = 'hoy';
-const TITLES = { hoy: 'Hoy', progreso: 'Progreso', metas: 'Metas' };
-const RENDER = { hoy: renderHoy, progreso: renderProgreso, metas: renderMetas };
+const TITLES = { hoy: 'Hoy', progreso: 'Progreso', stats: 'Estadísticas', metas: 'Metas' };
+const RENDER = { hoy: renderHoy, progreso: renderProgreso, stats: renderStats, metas: renderMetas };
 
 function render() {
   $('#title').textContent = TITLES[tab];
@@ -971,6 +1270,11 @@ function handleAction(e) {
       sheetKey = 'a:' + area.name; toast('Rama eliminada');
       break;
     }
+    case 'stats-mode':
+      statsMode = el.dataset.mode; statsOffset = 0; localStorage.setItem('metas.statsMode', statsMode); break;
+    case 'stats-nav': statsOffset = Math.min(0, statsOffset + Number(el.dataset.dir)); break;
+    case 'cell': toggleCell(g, el.dataset.day); break;
+    case 'theme': setTheme(el.dataset.theme); break;
     case 'del-area': state.areas = state.areas.filter(a => a.name !== el.dataset.area); save(); break;
     case 'export': exportData(); return;
     case 'import': $('#importFile').click(); return;

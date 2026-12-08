@@ -1,26 +1,49 @@
+/* ===================== Tema (paleta Amaranto · Menta · Isla Acuática · Wedgewood · Cello) =====================
+   El árbol de la pestaña Progreso conserva su propia paleta de bosque. */
 :root {
-  --bg: #f4f5f7;
+  --bg: #F2FAEF;          /* Menta */
   --card: #ffffff;
-  --text: #16181d;
-  --muted: #6b7280;
-  --line: #e3e5ea;
-  --accent: #2f6b3a;
-  --accent-soft: #dbe9cf;
-  --danger: #c2410c;
+  --text: #1D3658;        /* Cello */
+  --muted: #557089;
+  --line: #d4e9e8;
+  --accent: #447A9C;      /* Wedgewood */
+  --accent-soft: #dff0f0; /* Isla Acuática suave */
+  --strong: #1D3658;      /* botón principal */
+  --on-strong: #F2FAEF;
+  --hot: #E63746;         /* Amaranto */
+  --danger: #E63746;
+  /* Un color por pilar (validados para daltonismo y contraste) */
+  --c-conocimiento: #2B74A6;
+  --c-cuerpo: #E63746;
+  --c-social: #14A0A6;
   --box: 34px;
   --radius: 14px;
-  color-scheme: light dark;
+  color-scheme: light;
+}
+:root[data-theme="oscuro"] {
+  --bg: #132840;
+  --card: #1D3658;        /* Cello */
+  --text: #F2FAEF;        /* Menta */
+  --muted: #9fc3cb;
+  --line: #2d4d74;
+  --accent: #A7DADC;      /* Isla Acuática */
+  --accent-soft: #26476d;
+  --strong: #A7DADC;
+  --on-strong: #1D3658;
+  --hot: #F25F6C;
+  --danger: #F25F6C;
+  --c-conocimiento: #4C97DB;
+  --c-cuerpo: #F25F6C;
+  --c-social: #1FB2B6;
+  color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0e1013;
-    --card: #181b20;
-    --text: #eceef2;
-    --muted: #9aa1ad;
-    --line: #2a2e36;
-    --accent: #a9cf5b;
-    --accent-soft: #1f3d26;
-    --danger: #fb923c;
+  :root[data-theme="auto"] {
+    --bg: #132840; --card: #1D3658; --text: #F2FAEF; --muted: #9fc3cb; --line: #2d4d74;
+    --accent: #A7DADC; --accent-soft: #26476d; --strong: #A7DADC; --on-strong: #1D3658;
+    --hot: #F25F6C; --danger: #F25F6C;
+    --c-conocimiento: #4C97DB; --c-cuerpo: #F25F6C; --c-social: #1FB2B6;
+    color-scheme: dark;
   }
 }
 
@@ -110,8 +133,7 @@ main { padding: 6px 14px 20px; max-width: 640px; margin: 0 auto; }
   padding: 10px 14px; font: inherit; font-weight: 600; cursor: pointer;
   background: var(--line); color: var(--text);
 }
-.btn.primary { background: var(--accent); color: #fff; }
-@media (prefers-color-scheme: dark) { .btn.primary { color: #0b2116; } }
+.btn.primary { background: var(--strong); color: var(--on-strong); }
 .btn.ghost { background: transparent; color: var(--accent); }
 .btn.danger { background: transparent; color: var(--danger); }
 .btn.sm { padding: 6px 10px; font-size: 14px; }
@@ -132,8 +154,8 @@ main { padding: 6px 14px 20px; max-width: 640px; margin: 0 auto; }
   display: flex; flex-direction: column; align-items: center; gap: 2px;
   font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1.2; padding: 4px 0; cursor: pointer;
 }
-.tabbar .ico { font-size: 21px; line-height: 1.1; }
-.tabbar button.active { color: var(--accent); }
+.tabbar .ico { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tabbar button.active { color: var(--hot); }
 
 /* Diálogo */
 dialog {
@@ -164,7 +186,8 @@ textarea { resize: vertical; }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 .center { text-align: center; }
-.pillar-title { margin: 22px 4px 0; font-size: 15px; color: color-mix(in srgb, var(--pc) 45%, var(--text)); }
+.pillar-title { margin: 22px 4px 0; font-size: 15px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+.pillar-title::before { content: ''; width: 4px; height: 18px; border-radius: 2px; background: var(--pc); }
 .area-tag { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; }
 
 /* ===================== Árbol de la vida · paleta Arashiyama ===================== */
@@ -382,3 +405,89 @@ dialog#sheet {
 .goal-row.is-complete .gr-ico { color: #f59e0b; }
 .goal-row.is-locked { opacity: .55; }
 dialog#dlg { max-height: calc(100vh - 40px - env(safe-area-inset-top)); overflow: auto; }
+
+/* ===================== Estadísticas ===================== */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin: 6px 0 10px;
+  background: var(--accent-soft); border-radius: 12px; }
+.seg button { border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600;
+  padding: 8px 6px; border-radius: 9px; cursor: pointer; }
+.seg button.sel { background: var(--card); box-shadow: 0 1px 3px rgba(29,54,88,.18); color: var(--text); }
+.period-nav { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.period-nav b { font-size: 16px; }
+.period-nav .btn { min-width: 40px; font-size: 18px; }
+.period-nav .btn:disabled { opacity: .35; }
+
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px;
+  display: flex; flex-direction: column; gap: 2px; }
+.kpi-label { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.kpi-value { font-size: 30px; font-weight: 750; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.kpi-value small { font-size: 15px; font-weight: 600; color: var(--muted); }
+.kpi-note { font-size: 12px; color: var(--muted); }
+.kpis .kpi:first-child { background: var(--strong); border-color: var(--strong); }
+.kpis .kpi:first-child * { color: var(--on-strong); }
+.kpis .kpi:first-child .kpi-label, .kpis .kpi:first-child .kpi-note { opacity: .8; }
+
+/* Seguidor de hábitos */
+.ht-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px; }
+.ht { display: table; min-width: 100%; }
+.ht-row { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
+.ht-name { position: sticky; left: 0; z-index: 1; flex: 0 0 104px; width: 104px; background: var(--card);
+  font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; padding-right: 4px; min-width: 0; }
+.ht-txt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Vista semanal: las 7 casillas se reparten el ancho disponible */
+.ht-scroll:not(.month) .ht { display: block; }
+.ht-scroll:not(.month) .ht-row { display: grid; grid-template-columns: minmax(56px, 1fr) repeat(7, minmax(20px, 26px)) 30px; gap: 3px; }
+.ht-scroll:not(.month) .ht-name { width: auto; }
+.ht-scroll:not(.month) .ht-day, .ht-scroll:not(.month) .ht-cell { width: auto; }
+.ht-scroll:not(.month) .ht-cell { height: auto; aspect-ratio: 1; }
+.ht-name .dot { width: 8px; height: 8px; }
+.ht-day, .ht-cell { flex: 0 0 auto; width: 30px; text-align: center; }
+.month .ht-day, .month .ht-cell { width: 26px; }
+.ht-day { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.ht-day.today { color: var(--hot); }
+.ht-cell { height: 30px; border-radius: 8px; border: 1.5px solid var(--line); background: transparent; padding: 0;
+  color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }
+.month .ht-cell { height: 26px; border-radius: 7px; }
+.ht-cell.on { background: var(--c); border-color: var(--c); }
+.ht-cell.today { border-color: color-mix(in srgb, var(--hot) 55%, var(--line)); }
+.ht-cell.on.today { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--hot); }
+.ht-cell:disabled { opacity: .3; cursor: default; }
+.ht-tot { flex: 0 0 40px; text-align: right; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ht-tot.done { color: var(--text); font-weight: 700; }
+.ht-head .ht-tot { font-weight: 600; }
+
+/* Gráficos */
+.chart { display: block; margin-top: 6px; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .grid.base { stroke: var(--muted); stroke-opacity: .5; }
+.chart .ax { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .ax.today { fill: var(--hot); font-weight: 700; }
+.chart .val { fill: var(--text); font-size: 11.5px; font-weight: 700; }
+.chart .hit { fill: transparent; cursor: pointer; }
+.chart .hit:hover { fill: color-mix(in srgb, var(--text) 5%, transparent); }
+.trend .past { fill: var(--accent); opacity: .55; }
+.trend .cur { fill: var(--accent); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12.5px; color: var(--text); margin-top: 6px; }
+.legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+.legend-row i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+.hbars { display: flex; flex-direction: column; gap: 10px; }
+.hb-row { display: grid; grid-template-columns: 118px 1fr 34px; align-items: center; gap: 8px; cursor: pointer; }
+.hb-name { font-size: 13.5px; font-weight: 600; }
+.hb-track { height: 12px; background: var(--accent-soft); border-radius: 0 4px 4px 0; overflow: hidden; }
+.hb-track i { display: block; height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+.hb-val { text-align: right; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.tview { margin-top: 10px; font-size: 13px; }
+.tview summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.tview table { width: 100%; border-collapse: collapse; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.tview th, .tview td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--line); }
+.tview th:first-child, .tview td:first-child { text-align: left; }
+.tview th { color: var(--muted); font-weight: 600; font-size: 12px; }
+
+#tip { position: fixed; z-index: 30; pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s;
+  background: var(--strong); color: var(--on-strong); border-radius: 10px; padding: 8px 10px; font-size: 12.5px;
+  display: flex; flex-direction: column; gap: 1px; box-shadow: 0 6px 18px rgba(29,54,88,.3); max-width: 240px; }
+#tip.show { opacity: 1; transform: none; }
+#tip b { font-size: 13px; margin-bottom: 2px; }

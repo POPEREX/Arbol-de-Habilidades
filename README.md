@@ -13,7 +13,16 @@ Los datos se guardan en `localStorage` del dispositivo.
   y las ramas en metas. Para crear una rama, toca el área en el árbol y pulsa «+ Nueva rama».
   Una meta puede requerir otra: Cálculo 3 se desbloquea al dominar Cálculo 2.
   Toca un nodo para ver su detalle.
-- **Metas**: crear, editar y borrar metas y áreas, y exportar o importar una copia (JSON).
+- **Estadísticas**: vista semanal o mensual (con flechas para ver periodos anteriores):
+  - Resumen: casillas del periodo, días activos, racha de días seguidos y % de metas semanales cumplidas.
+  - Seguidor de hábitos: una fila por meta y una columna por día; toca una casilla para marcar o desmarcar ese día.
+  - Gráficos: casillas por día y pilar (con vista de tabla), total por pilar y tendencia de las últimas 8 semanas.
+- **Metas**: crear, editar y borrar metas y áreas, elegir el tema (Automático, Claro u Oscuro)
+  y exportar o importar una copia (JSON).
+
+## Paleta
+Fuera del árbol se usa Amaranto `#E63746`, Menta `#F2FAEF`, Isla Acuática `#A7DADC`,
+Wedgewood `#447A9C` y Cello `#1D3658`. El árbol de Progreso conserva su paleta de bosque (Arashiyama).
 
 ## Reglas
 - **Aprendizaje**: 1 casilla = 1 bloque de 50 min, acumulada. Los temas se desbloquean en orden al marcar el anterior como «dominado» con la barra llena.
@@ -22,4 +31,4 @@ Los datos se guardan en `localStorage` del dispositivo.
 - Una meta acumulada se completa cuando la marcas como dominada (si tiene temas, cuando todos están dominados).
   Entonces se desbloquean las metas que la requieren.
 
-Para publicar una actualización, sube la versión en `sw.js` (`metas-v4` → `metas-v5`).
+Para publicar una actualización, sube la versión en `sw.js` (`metas-v5` → `metas-v6`).

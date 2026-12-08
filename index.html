@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Metas</title>
-  <meta name="theme-color" content="#2f6b3a">
+  <meta name="theme-color" content="#F2FAEF">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -13,6 +13,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('metas.tema') || 'auto';</script>
 </head>
 <body>
   <header class="topbar">
@@ -23,9 +24,10 @@
   <main id="view" aria-live="polite"></main>
 
   <nav class="tabbar" aria-label="Secciones">
-    <button data-tab="hoy" class="active"><span class="ico">✓</span><span>Hoy</span></button>
-    <button data-tab="progreso"><span class="ico">▤</span><span>Progreso</span></button>
-    <button data-tab="metas"><span class="ico">✎</span><span>Metas</span></button>
+    <button data-tab="hoy" class="active"><svg class="ico" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M8 12.5l2.8 2.8L16.5 9"/></svg><span>Hoy</span></button>
+    <button data-tab="progreso"><svg class="ico" viewBox="0 0 24 24"><path d="M12 21v-8M12 13c0-3-2-5-5-5 0 3 2 5 5 5zM12 13c0-3.5 2.2-6 5.5-6 0 3.5-2.2 6-5.5 6zM12 9.5C12 6.5 10.5 4 8 3c-.3 2.8 1.3 5.4 4 6.5z"/><path d="M8 21h8"/></svg><span>Progreso</span></button>
+    <button data-tab="stats"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg><span>Estadísticas</span></button>
+    <button data-tab="metas"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></svg><span>Metas</span></button>
   </nav>
 
   <dialog id="dlg">
@@ -67,6 +69,7 @@
   <dialog id="sheet" aria-label="Detalle"></dialog>
 
   <div id="toast" role="status"></div>
+  <div id="tip" role="tooltip"></div>
   <input type="file" id="importFile" accept="application/json,.json" hidden>
 
   <script src="app.js"></script>
