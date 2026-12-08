@@ -29,4 +29,4 @@ Fuera del árbol se usa la paleta **Jade Pebble Morning**: `#7B9669`, `#E6E6E6`,
 Para los gráficos, cada pilar usa un tono más vivo de la misma familia (azul pizarra, verde salvia y malva piedra),
 validado para daltonismo y contraste. El árbol de Progreso conserva su paleta de bosque (Arashiyama).
 
-Para publicar una actualización, sube la versión en `sw.js` (`metas-v9` → `metas-v10`).
+Para publicar una actualización, sube la versión en `sw.js` (`metas-v10` → `metas-v11`).

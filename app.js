@@ -275,6 +275,62 @@ function unlockToast(g) {
   toast(deps.length ? `¡${g.name} completada! Desbloqueado: ${deps.join(', ')}` : `¡${g.name} completada!`);
 }
 
+/* ===================== Nivel: 1 punto por cada cosa completada en el árbol ===================== */
+// Puntos para alcanzar el nivel n: n² + 1  →  nivel 1 = 2, nivel 2 = 5, nivel 3 = 10, nivel 4 = 17…
+const levelThreshold = n => (n <= 0 ? 0 : n * n + 1);
+
+function pointsBreakdown() {
+  let temas = 0, metas = 0, semanas = 0;
+  const weekCount = {};                       // semanas cumplidas de metas semanales
+  for (const e of state.log) {
+    const k = e.g + '|' + weekKey(parseDay(e.d));
+    weekCount[k] = (weekCount[k] || 0) + 1;
+  }
+  for (const g of state.goals) {
+    if (g.type === 'semanal') {
+      for (const [k, n] of Object.entries(weekCount)) if (k.startsWith(g.id + '|') && n >= g.total) semanas++;
+      continue;
+    }
+    if (hasTopics(g)) temas += g.topics.filter(t => t.mastered).length;
+    if (isComplete(g)) metas++;
+  }
+  const suenos = state.dreams.filter(d => d.achieved).length;
+  return { temas, metas, semanas, suenos, total: temas + metas + semanas + suenos };
+}
+
+function levelInfo(pts = pointsBreakdown().total) {
+  const level = pts < 2 ? 0 : Math.floor(Math.sqrt(pts - 1));
+  const cur = levelThreshold(level), next = levelThreshold(level + 1);
+  return { pts, level, cur, next, f: (pts - cur) / (next - cur), left: next - pts };
+}
+
+function levelCard(cls = '') {
+  const L = levelInfo();
+  return `<button class="level ${cls}" data-act="level-info" aria-label="Nivel ${L.level}, ${L.pts} puntos">
+    <span class="lv-badge"><small>Nivel</small><b>${L.level}</b></span>
+    <span class="lv-body">
+      <span class="lv-top"><b>${L.level ? `Nivel ${L.level}` : 'Brote'}</b><span>${L.pts} / ${L.next} pts</span></span>
+      <span class="lv-bar"><i style="width:${(L.f * 100).toFixed(1)}%"></i></span>
+      <span class="lv-sub">${L.left === 1 ? 'Falta 1 punto' : `Faltan ${L.left} puntos`} para el nivel ${L.level + 1}</span>
+    </span>
+  </button>`;
+}
+
+function sheetLevel() {
+  const L = levelInfo(), B = pointsBreakdown();
+  const rows = [['📘', 'Temas dominados', B.temas], ['★', 'Metas acumuladas dominadas', B.metas],
+    ['📅', 'Semanas cumplidas', B.semanas], ['✦', 'Sueños logrados', B.suenos]];
+  const ladder = Array.from({ length: 5 }, (_, i) => L.level + i - 1).filter(n => n >= 1);
+  return `<h2>Nivel ${L.level}</h2>
+    <p class="muted small" style="margin:0 0 10px">${L.pts} punto${L.pts === 1 ? '' : 's'} · ${L.left === 1 ? 'falta 1' : `faltan ${L.left}`} para el nivel ${L.level + 1}</p>
+    <div class="node-head">${bar(L.f, 'lg')}<span class="node-num">${pct(L.f)}%</span></div>
+    <h4>Cómo ganas puntos</h4>
+    ${rows.map(([i, t, n]) => `<div class="goal-row" style="cursor:default"><span class="gr-ico">${i}</span><span class="gr-name">${t}</span><b>+${n}</b></div>`).join('')}
+    <p class="small muted">Cada cosa que completas en el árbol suma 1 punto. Si desmarcas algo, el punto se descuenta.</p>
+    <h4>Niveles</h4>
+    <div class="row wrap">${ladder.map(n => `<span class="chip ${n === L.level ? 'cur' : ''}">Nivel ${n}: ${levelThreshold(n)} pts</span>`).join('')}</div>`;
+}
+
 /* ===================== Pantalla: Hoy ===================== */
 function renderHoy() {
   const today = dayKey();
@@ -291,7 +347,7 @@ function renderHoy() {
       ${goals.map(g => cardHoy(g, today)).join('')}`;
   }).join('');
   const notes = [locked && `🔒 ${locked} bloqueada${locked > 1 ? 's' : ''}`, done && `★ ${done} completada${done > 1 ? 's' : ''}`].filter(Boolean);
-  return (html || `<div class="empty muted">No hay metas activas ahora mismo.</div>`) +
+  return levelCard() + (html || `<div class="empty muted">No hay metas activas ahora mismo.</div>`) +
     (notes.length ? `<p class="small muted center">${notes.join(' · ')} — <a href="#" data-act="go-progreso">ver árbol</a></p>` : '');
 }
 
@@ -603,6 +659,7 @@ function renderProgreso() {
     ${bambooBg()}
     <div class="rays" aria-hidden="true"></div>
     ${fallingLeaves()}
+    ${levelCard('forest')}
     ${lifeTree(P.id)}
     <p class="hint-life">Toca una copa para abrir su rama</p>
     <div class="tree-scroll" id="treeScroll">
@@ -636,6 +693,12 @@ function openSheet(key) {
 }
 
 function renderSheet() {
+  if (sheetKey === 'level') {
+    sheet.style.setProperty('--pc', 'var(--accent)');
+    sheet.innerHTML = `<div class="sheet-body"><div class="grabber"></div>${sheetLevel()}
+      <button class="btn block" data-act="close-sheet" style="margin-top:14px">Cerrar</button></div>`;
+    return;
+  }
   const n = getNode(sheetKey);
   if (!n) { sheet.close(); return; }
   const P = n.kind === 'pillar' ? n.pillar : pillarById((n.area || areaOf(n.goal.area) || {}).pillar);
@@ -1043,30 +1106,44 @@ function chartDaily(days, counts) {
   return `<svg class="chart" width="${W}" height="${H}" role="img" aria-label="Casillas por día">${g}</svg>`;
 }
 
-function chartTrend() {
-  // Total de casillas por semana, últimas 8 semanas (una sola serie)
-  const weeks = Array.from({ length: 8 }, (_, i) => addDays(weekKey(), (i - 7) * 7));
-  const totals = weeks.map(w => state.log.filter(e => goalById(e.g) && weekKey(parseDay(e.d)) === w).length);
+function chartTrend(mode, off) {
+  // Tendencia de casillas: 8 semanas o 6 meses hasta el periodo elegido (una sola serie)
+  const monthly = mode === 'mes';
+  const n = monthly ? 6 : 8;
+  const today = new Date();
+  const buckets = Array.from({ length: n }, (_, i) => {
+    const k = i - (n - 1) + off;
+    if (!monthly) { const w = addDays(weekKey(), k * 7); return { key: w, from: w, to: addDays(w, 6) }; }
+    const first = new Date(today.getFullYear(), today.getMonth() + k, 1);
+    const last = new Date(first.getFullYear(), first.getMonth() + 1, 0);
+    return { key: dayKey(first), from: dayKey(first), to: dayKey(last) };
+  });
+  const totals = buckets.map(bk => state.log.filter(e => goalById(e.g) && e.d >= bk.from && e.d <= bk.to).length);
   const W = chartWidth(), H = 150, L = 28, B = 24, T = 16;
   const yMax = niceMax(Math.max(1, ...totals));
-  const pw = W - L - 2, ph = H - T - B, step = pw / 8, bw = Math.min(26, step * .6);
+  const pw = W - L - 2, ph = H - T - B, step = pw / n, bw = Math.min(28, step * .6);
   const y = v => T + ph - v / yMax * ph;
   const maxI = totals.indexOf(Math.max(...totals));
+  const monthName = (k, len) => parseDay(k).toLocaleDateString('es', { month: len }).replace('.', '');
   let g = '';
   for (const v of [0, yMax]) {
     g += `<line x1="${L}" x2="${W}" y1="${f1(y(v))}" y2="${f1(y(v))}" class="grid ${v === 0 ? 'base' : ''}"/>`;
     g += `<text x="${L - 6}" y="${f1(y(v) + 4)}" class="ax" text-anchor="end">${v}</text>`;
   }
   totals.forEach((t, i) => {
-    const cx = L + step * (i + .5);
-    if (t > 0) g += `<path d="${topRounded(cx - bw / 2, y(t), bw, y(0) - y(t), 4)}" class="${i === 7 ? 'cur' : 'past'}"/>`;
-    // Etiquetas selectivas: solo la semana actual y la mejor
-    if ((i === 7 || i === maxI) && t > 0) g += `<text x="${f1(cx)}" y="${f1(y(t) - 5)}" class="val" text-anchor="middle">${t}</text>`;
-    g += `<text x="${f1(cx)}" y="${H - 6}" class="ax" text-anchor="middle">${i === 7 ? 'Esta' : fmtDay(weeks[i], { day: 'numeric' })}</text>`;
+    const cx = L + step * (i + .5), last = i === n - 1;
+    if (t > 0) g += `<path d="${topRounded(cx - bw / 2, y(t), bw, y(0) - y(t), 4)}" class="${last ? 'cur' : 'past'}"/>`;
+    // Etiquetas selectivas: solo el periodo elegido y el mejor
+    if ((last || i === maxI) && t > 0) g += `<text x="${f1(cx)}" y="${f1(y(t) - 5)}" class="val" text-anchor="middle">${t}</text>`;
+    const label = monthly ? monthName(buckets[i].key, 'short')
+      : (last && off === 0 ? 'Esta' : fmtDay(buckets[i].key, { day: 'numeric' }));
+    g += `<text x="${f1(cx)}" y="${H - 6}" class="ax ${last ? 'today' : ''}" text-anchor="middle">${label}</text>`;
+    const title = monthly ? (s => s[0].toUpperCase() + s.slice(1))(parseDay(buckets[i].key).toLocaleDateString('es', { month: 'long', year: 'numeric' }))
+      : `Semana del ${fmtDay(buckets[i].key)}`;
     g += `<rect x="${f1(L + step * i)}" y="${T}" width="${f1(step)}" height="${ph + B}" class="hit"
-      data-tip="${esc(`Semana del ${fmtDay(weeks[i])}|${t} casilla${t === 1 ? '' : 's'}`)}"/>`;
+      data-tip="${esc(`${title}|${t} casilla${t === 1 ? '' : 's'}`)}"/>`;
   });
-  return `<svg class="chart trend" width="${W}" height="${H}" role="img" aria-label="Casillas por semana">${g}</svg>`;
+  return `<svg class="chart trend" width="${W}" height="${H}" role="img" aria-label="Casillas por ${monthly ? 'mes' : 'semana'}">${g}</svg>`;
 }
 
 function pillarBars(days, counts) {
@@ -1167,9 +1244,9 @@ function renderStats() {
     </section>
 
     <section class="card">
-      <h3>Últimas 8 semanas</h3>
-      <p class="small muted" style="margin:2px 0 6px">Casillas marcadas por semana</p>
-      ${chartTrend()}
+      <h3>${statsMode === 'mes' ? 'Últimos 6 meses' : 'Últimas 8 semanas'}</h3>
+      <p class="small muted" style="margin:2px 0 6px">Casillas marcadas por ${statsMode === 'mes' ? 'mes' : 'semana'}${statsOffset ? ', hasta el periodo elegido' : ''}</p>
+      ${chartTrend(statsMode, statsOffset)}
     </section>`;
 }
 
@@ -1361,7 +1438,9 @@ function handleAction(e) {
   if (!el) return;
   if (el.tagName === 'A') e.preventDefault();
   const g = el.dataset.id ? goalById(el.dataset.id) : null;
+  const levelBefore = levelInfo().level;
   switch (el.dataset.act) {
+    case 'level-info': sheetKey = 'level'; renderSheet(); if (!sheet.open) sheet.showModal(); return;
     case 'mark': mark(g); buzz(); break;
     case 'unmark': unmark(g); buzz(); toast('Casilla desmarcada'); break;
     case 'master': {
@@ -1436,6 +1515,11 @@ function handleAction(e) {
     case 'export': exportData(); return;
     case 'import': $('#importFile').click(); return;
     default: return;
+  }
+  const levelAfter = levelInfo().level;
+  if (levelAfter > levelBefore) {
+    celebrate();
+    setTimeout(() => toast(`⬆ ¡Subiste al nivel ${levelAfter}!`), 300);
   }
   render();
 }
