@@ -279,10 +279,15 @@ function unlockToast(g) {
 // Puntos para alcanzar el nivel n: n² + 1  →  nivel 1 = 2, nivel 2 = 5, nivel 3 = 10, nivel 4 = 17…
 const levelThreshold = n => (n <= 0 ? 0 : n * n + 1);
 
-function pointsBreakdown() {
+/** ¿Estaba hecho en la fecha upTo? (las marcas guardan 'AAAA-MM-DD'; sin upTo cuenta el estado actual). */
+const doneBy = (v, upTo) => !!v && (!upTo || typeof v !== 'string' || v <= upTo);
+
+/** Puntos ganados hasta hoy, o hasta la fecha upTo para reconstruir el historial. */
+function pointsBreakdown(upTo) {
   let temas = 0, metas = 0, semanas = 0;
   const weekCount = {};                       // semanas cumplidas de metas semanales
   for (const e of state.log) {
+    if (upTo && e.d > upTo) continue;
     const k = e.g + '|' + weekKey(parseDay(e.d));
     weekCount[k] = (weekCount[k] || 0) + 1;
   }
@@ -291,10 +296,13 @@ function pointsBreakdown() {
       for (const [k, n] of Object.entries(weekCount)) if (k.startsWith(g.id + '|') && n >= g.total) semanas++;
       continue;
     }
-    if (hasTopics(g)) temas += g.topics.filter(t => t.mastered).length;
-    if (isComplete(g)) metas++;
+    if (hasTopics(g)) {
+      const done = g.topics.filter(t => doneBy(t.mastered, upTo)).length;
+      temas += done;
+      if (done === g.topics.length) metas++;
+    } else if (doneBy(g.mastered, upTo)) metas++;
   }
-  const suenos = state.dreams.filter(d => d.achieved).length;
+  const suenos = state.dreams.filter(d => doneBy(d.achieved, upTo)).length;
   return { temas, metas, semanas, suenos, total: temas + metas + semanas + suenos };
 }
 
@@ -309,11 +317,55 @@ function levelCard(cls = '') {
   return `<button class="level ${cls}" data-act="level-info" aria-label="Nivel ${L.level}, ${L.pts} puntos">
     <span class="lv-badge"><small>Nivel</small><b>${L.level}</b></span>
     <span class="lv-body">
-      <span class="lv-top"><b>${L.level ? `Nivel ${L.level}` : 'Brote'}</b><span>${L.pts} / ${L.next} pts</span></span>
+      <span class="lv-top"><b>${L.level ? `Nivel ${L.level}` : 'Brote'}${cls.includes('forest') ? ` <em class="lv-fire">🔥 ${streaks().cur}</em>` : ''}</b><span>${L.pts} / ${L.next} pts</span></span>
       <span class="lv-bar"><i style="width:${(L.f * 100).toFixed(1)}%"></i></span>
       <span class="lv-sub">${L.left === 1 ? 'Falta 1 punto' : `Faltan ${L.left} puntos`} para el nivel ${L.level + 1}</span>
     </span>
   </button>`;
+}
+
+/* ----- Racha diaria ----- */
+const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365];
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function streakCard() {
+  const st = streaks(), today = dayKey();
+  const marked = new Set(state.log.map(e => e.d));
+  const doneToday = marked.has(today);
+  const wk = weekKey();
+  const strip = DOW.map((l, i) => {
+    const d = addDays(wk, i);
+    const cls = [marked.has(d) && 'on', d === today && 'today', d > today && 'future'].filter(Boolean).join(' ');
+    return `<span class="sd ${cls}" title="${esc(longDay(d))}"><i>${marked.has(d) ? '🔥' : ''}</i><small>${l}</small></span>`;
+  }).join('');
+  const next = STREAK_MILESTONES.find(m => m > st.cur);
+  const msg = !st.cur ? 'Marca una casilla hoy para encender tu racha.'
+    : doneToday ? `¡Hoy ya cuenta!${next ? ` Próxima meta: ${plural(next, 'día')}.` : ''}`
+    : 'Marca algo hoy para no perder tu racha.';
+  return `<section class="streak ${doneToday ? 'lit' : st.cur ? 'risk' : ''}">
+    <div class="st-head">
+      <span class="st-flame" aria-hidden="true">🔥</span>
+      <span class="st-num"><b>${st.cur}</b><small>${st.cur === 1 ? 'día seguido' : 'días seguidos'}</small></span>
+      <span class="st-best"><small>Mejor</small><b>${st.best}</b></span>
+    </div>
+    <div class="st-week">${strip}</div>
+    <p class="st-msg">${msg}</p>
+  </section>`;
+}
+
+/* ----- Recordatorio de copia de seguridad ----- */
+const daysSince = k => Math.round((parseDay(dayKey()) - parseDay(k)) / 864e5);
+function backupBanner() {
+  if (state.log.length < 10) return '';
+  const last = localStorage.getItem('metas.lastExport');
+  const snooze = localStorage.getItem('metas.backupSnooze');
+  if (snooze && daysSince(snooze) < 7) return '';
+  if (last && daysSince(last) < 14) return '';
+  return `<div class="backup-banner">
+    <span>💾 ${last ? `Tu última copia fue hace ${plural(daysSince(last), 'día')}.` : 'Aún no has guardado una copia de tu progreso.'}</span>
+    <button class="btn sm primary" data-act="export">Guardar copia</button>
+    <button class="btn sm" data-act="backup-later" aria-label="Recordar más tarde">Luego</button>
+  </div>`;
 }
 
 function sheetLevel() {
@@ -347,7 +399,7 @@ function renderHoy() {
       ${goals.map(g => cardHoy(g, today)).join('')}`;
   }).join('');
   const notes = [locked && `🔒 ${locked} bloqueada${locked > 1 ? 's' : ''}`, done && `★ ${done} completada${done > 1 ? 's' : ''}`].filter(Boolean);
-  return levelCard() + (html || `<div class="empty muted">No hay metas activas ahora mismo.</div>`) +
+  return backupBanner() + levelCard() + streakCard() + (html || `<div class="empty muted">No hay metas activas ahora mismo.</div>`) +
     (notes.length ? `<p class="small muted center">${notes.join(' · ')} — <a href="#" data-act="go-progreso">ver árbol</a></p>` : '');
 }
 
@@ -859,7 +911,9 @@ function renderAjustes() {
     </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Copia de seguridad</div>
     <section class="card">
-      <p class="small muted" style="margin-top:0">Tus datos solo viven en este iPhone. Exporta una copia de vez en cuando.</p>
+      <p class="small" style="margin-top:0">✓ Tu progreso se guarda solo en este iPhone cada vez que marcas algo.</p>
+      <p class="small muted">${(k => k ? `Última copia exportada: ${k === dayKey() ? 'hoy' : `hace ${plural(daysSince(k), 'día')}`}.` : 'Aún no has exportado ninguna copia.')(localStorage.getItem('metas.lastExport'))}
+        Exporta una cada pocas semanas (o antes de borrar la app o cambiar de iPhone) y guárdala en Archivos o iCloud.</p>
       <div class="row">
         <button class="btn" data-act="export" style="flex:1">Exportar copia</button>
         <button class="btn" data-act="import" style="flex:1">Importar copia</button>
@@ -1146,6 +1200,50 @@ function chartTrend(mode, off) {
   return `<svg class="chart trend" width="${W}" height="${H}" role="img" aria-label="Casillas por ${monthly ? 'mes' : 'semana'}">${g}</svg>`;
 }
 
+/** Puntos acumulados día a día desde el primer registro (se reconstruye con las fechas guardadas). */
+function evolutionSeries() {
+  const today = dayKey();
+  const dates = [...state.log.map(e => e.d), ...state.dreams.map(d => d.achieved),
+    ...state.goals.flatMap(g => [g.mastered, ...(g.topics || []).map(t => t.mastered)])]
+    .filter(v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v));
+  let start = dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : today;
+  if (start > addDays(today, -13)) start = addDays(today, -13);
+  const out = [];
+  for (let d = start; d <= today; d = addDays(d, 1)) out.push({ d, pts: pointsBreakdown(d).total });
+  return out;
+}
+
+function chartEvolution() {
+  const S = evolutionSeries(), n = S.length;
+  const last = S[n - 1].pts, L0 = levelInfo(last);
+  const W = chartWidth(), H = 170, L = 28, R = 40, B = 24, T = 14;
+  const yMax = niceMax(Math.max(2, last, L0.next));
+  const pw = W - L - R, ph = H - T - B, step = pw / Math.max(1, n - 1);
+  const x = i => L + i * step, y = v => T + ph - v / yMax * ph;
+  let g = `<line x1="${L}" x2="${L + pw}" y1="${f1(y(0))}" y2="${f1(y(0))}" class="grid base"/>
+    <text x="${L - 6}" y="${f1(y(0) + 4)}" class="ax" text-anchor="end">0</text>`;
+  // Umbrales de nivel como referencia
+  for (let lv = 1; levelThreshold(lv) <= yMax; lv++) {
+    const yy = f1(y(levelThreshold(lv))), reached = last >= levelThreshold(lv);
+    g += `<line x1="${L}" x2="${L + pw}" y1="${yy}" y2="${yy}" class="lvline ${reached ? 'ok' : ''}"/>
+      <text x="${L + pw + 6}" y="${f1(+yy + 4)}" class="ax ${reached ? '' : 'next'}">Nv ${lv}</text>`;
+  }
+  // Escalón: los puntos cambian de golpe, no gradualmente
+  let d = `M${f1(x(0))},${f1(y(S[0].pts))}`;
+  for (let i = 1; i < n; i++) d += `H${f1(x(i))}V${f1(y(S[i].pts))}`;
+  g += `<path d="${d}V${f1(y(0))}H${f1(x(0))}Z" class="evo-area"/><path d="${d}" class="evo-line"/>`;
+  g += `<circle cx="${f1(x(n - 1))}" cy="${f1(y(last))}" r="4" class="evo-dot"/>
+    <text x="${f1(x(n - 1) - 6)}" y="${f1(y(last) - 8)}" class="val" text-anchor="end">${last} pts</text>`;
+  const fmt = k => fmtDay(k, { day: 'numeric', month: 'short' }).replace('.', '');
+  g += `<text x="${L}" y="${H - 6}" class="ax">${fmt(S[0].d)}</text>
+    <text x="${L + pw}" y="${H - 6}" class="ax today" text-anchor="end">Hoy</text>`;
+  S.forEach((p, i) => {
+    g += `<rect x="${f1(x(i) - step / 2)}" y="${T}" width="${f1(Math.max(step, 1))}" height="${ph}" class="hit"
+      data-tip="${esc(`${longDay(p.d)}|${plural(p.pts, 'punto')} · nivel ${levelInfo(p.pts).level}`)}"/>`;
+  });
+  return `<svg class="chart evo" width="${W}" height="${H}" role="img" aria-label="Puntos acumulados: ${last}, nivel ${L0.level}">${g}</svg>`;
+}
+
 function pillarBars(days, counts) {
   const tot = Object.fromEntries(PILLARS.map(p => [p.id, sum(days.map(d => counts[d][p.id]))]));
   const max = Math.max(1, ...Object.values(tot));
@@ -1247,6 +1345,12 @@ function renderStats() {
       <h3>${statsMode === 'mes' ? 'Últimos 6 meses' : 'Últimas 8 semanas'}</h3>
       <p class="small muted" style="margin:2px 0 6px">Casillas marcadas por ${statsMode === 'mes' ? 'mes' : 'semana'}${statsOffset ? ', hasta el periodo elegido' : ''}</p>
       ${chartTrend(statsMode, statsOffset)}
+    </section>
+
+    <section class="card">
+      <h3>Tu evolución</h3>
+      <p class="small muted" style="margin:2px 0 6px">Puntos acumulados desde tu primer registro. Las líneas punteadas marcan cada nivel.</p>
+      ${chartEvolution()}
     </section>`;
 }
 
@@ -1383,13 +1487,19 @@ async function exportData() {
   const file = new File([payload], filename, { type: 'application/json' });
   // En iPhone, compartir permite "Guardar en Archivos"
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Copia de Metas' }); return; }
+    try { await navigator.share({ files: [file], title: 'Copia de Metas' }); markExported(); return; }
     catch (err) { if (err.name === 'AbortError') return; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file); a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  markExported();
+}
+function markExported() {
+  localStorage.setItem('metas.lastExport', dayKey());
+  toast('💾 Copia guardada');
+  render();
 }
 
 $('#importFile').addEventListener('change', async e => {
@@ -1438,7 +1548,7 @@ function handleAction(e) {
   if (!el) return;
   if (el.tagName === 'A') e.preventDefault();
   const g = el.dataset.id ? goalById(el.dataset.id) : null;
-  const levelBefore = levelInfo().level;
+  const levelBefore = levelInfo().level, streakBefore = streaks().cur;
   switch (el.dataset.act) {
     case 'level-info': sheetKey = 'level'; renderSheet(); if (!sheet.open) sheet.showModal(); return;
     case 'mark': mark(g); buzz(); break;
@@ -1513,14 +1623,15 @@ function handleAction(e) {
     case 'dream-unachieve': dreamById(el.dataset.dream).achieved = null; save(); toast('Vuelve a «por lograr»'); break;
     case 'del-area': state.areas = state.areas.filter(a => a.name !== el.dataset.area); save(); break;
     case 'export': exportData(); return;
+    case 'backup-later': localStorage.setItem('metas.backupSnooze', dayKey()); break;
     case 'import': $('#importFile').click(); return;
     default: return;
   }
-  const levelAfter = levelInfo().level;
-  if (levelAfter > levelBefore) {
-    celebrate();
-    setTimeout(() => toast(`⬆ ¡Subiste al nivel ${levelAfter}!`), 300);
-  }
+  const levelAfter = levelInfo().level, streakAfter = streaks().cur;
+  const milestone = STREAK_MILESTONES.filter(m => m > streakBefore && m <= streakAfter).pop();
+  if (levelAfter > levelBefore || milestone) celebrate();
+  if (levelAfter > levelBefore) setTimeout(() => toast(`⬆ ¡Subiste al nivel ${levelAfter}!`), 300);
+  if (milestone) setTimeout(() => toast(`🔥 ¡Racha de ${milestone} días!`), levelAfter > levelBefore ? 2600 : 300);
   render();
 }
 
