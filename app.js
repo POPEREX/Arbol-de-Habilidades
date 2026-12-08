@@ -756,9 +756,9 @@ function renderMetas() {
     </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Apariencia</div>
     <section class="card">
-      <div class="seg" style="margin:0">${[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro'], ['blanco', 'Blanco']].map(([k, l]) =>
+      <div class="seg" style="margin:0">${[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro'], ['blanco', 'Hueso']].map(([k, l]) =>
         `<button class="${(localStorage.getItem('metas.tema') || 'auto') === k ? 'sel' : ''}" data-act="theme" data-theme="${k}">${l}</button>`).join('')}</div>
-      <p class="small muted" style="margin:8px 0 0">Automático sigue el modo claro u oscuro del iPhone. Blanco es un tema neutro y sencillo. El árbol de Progreso conserva sus colores de bosque.</p>
+      <p class="small muted" style="margin:8px 0 0">Automático sigue el modo claro u oscuro del iPhone. Hueso es un tema neutro de tono cálido. El árbol de Progreso conserva sus colores de bosque.</p>
     </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Copia de seguridad</div>
     <section class="card">
@@ -1001,7 +1001,7 @@ function renderStats() {
     </div>
 
     <div class="kpis">
-      ${kpi('Casillas', total, prevTotal || total ? `${delta > 0 ? '▲' : delta < 0 ? '▼' : '='} ${Math.abs(delta)} vs ${unitP} anterior` : `en este ${unitP}`)}
+      ${kpi('Casillas', total, prevTotal || total ? `${delta > 0 ? '▲' : delta < 0 ? '▼' : '='} ${Math.abs(delta)} vs ${unitP} anterior` : (statsMode === 'semana' ? 'en esta semana' : 'en este mes'))}
       ${kpi('Días activos', `${active}<small>/${elapsed}</small>`, elapsed ? `${pct(active / elapsed)}% de los días` : 'aún no empieza')}
       ${kpi('Racha', `${st.cur}<small> día${st.cur === 1 ? '' : 's'}</small>`, `mejor: ${st.best} día${st.best === 1 ? '' : 's'}`)}
       ${kpi('Metas semanales', comp ? `${pct(comp.f)}%` : '—', comp ? `${comp.ok} de ${comp.tot} cumplidas` : 'sin metas semanales')}
