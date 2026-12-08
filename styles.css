@@ -423,7 +423,7 @@ dialog#sheet {
 .gr-pct { width: 38px; text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .goal-row.is-complete .gr-ico { color: #f59e0b; }
 .goal-row.is-locked { opacity: .55; }
-dialog#dlg { max-height: calc(100vh - 40px - env(safe-area-inset-top)); overflow: auto; }
+dialog#dlg, dialog#dreamDlg { max-height: calc(100vh - 40px - env(safe-area-inset-top)); overflow: auto; }
 
 /* ===================== Estadísticas ===================== */
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; margin: 6px 0 10px;
@@ -510,3 +510,43 @@ dialog#dlg { max-height: calc(100vh - 40px - env(safe-area-inset-top)); overflow
   display: flex; flex-direction: column; gap: 1px; box-shadow: 0 6px 18px rgba(64,78,59,.3); max-width: 240px; }
 #tip.show { opacity: 1; transform: none; }
 #tip b { font-size: 13px; margin-bottom: 2px; }
+
+/* ===================== Sueños ===================== */
+.chips-filter { display: flex; gap: 8px; margin: 12px 0 10px; }
+.chips-filter button { border: 1px solid var(--line); background: var(--card); color: var(--muted); font: inherit; font-size: 13.5px;
+  font-weight: 600; padding: 7px 12px; border-radius: 99px; cursor: pointer; }
+.chips-filter button.sel { background: var(--strong); border-color: var(--strong); color: var(--on-strong); }
+.dream { border-left: 4px solid var(--c); }
+.dream-pillar { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+.dream h3 { font-size: 18px; }
+.dream-note { margin: 6px 0 4px; font-style: italic; color: var(--text); opacity: .85; font-size: 14.5px; }
+.dream .bar > i { background: var(--c); }
+.steps { list-style: none; padding: 0; margin: 4px 0 0; }
+.step { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 0; border: 0; background: none;
+  color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.step-box { flex: none; width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--line); display: grid; place-items: center;
+  color: #fff; font-size: 13px; font-weight: 800; }
+.step.on .step-box { background: var(--c); border-color: var(--c); }
+.step.on span:last-child { text-decoration: line-through; color: var(--muted); }
+.step:disabled { cursor: default; }
+.btn.achieve { margin-top: 12px; width: 100%; background: var(--strong); color: var(--on-strong); }
+.dream.achieved { background: linear-gradient(135deg, color-mix(in srgb, #f0c75e 16%, var(--card)), var(--card) 60%); }
+
+/* Celebración */
+.confetti { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+.confetti i { position: absolute; top: 40%; width: 8px; height: 12px; border-radius: 2px; opacity: 0;
+  animation: pop 1.8s cubic-bezier(.2,.7,.4,1) var(--d) forwards; }
+@keyframes pop {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  30% { opacity: 1; transform: translate(var(--x), -38vh) rotate(var(--r)); }
+  100% { opacity: 0; transform: translate(calc(var(--x) * 1.4), 30vh) rotate(calc(var(--r) * 2)); }
+}
+
+/* Frutos del árbol */
+.canopy .fruit { filter: drop-shadow(0 0 3px rgba(240,199,94,.8)); transform-box: fill-box; transform-origin: center; }
+.anim .canopy .fruit { animation: bloom .5s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(1.3s + var(--fd)); }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+/* Cinco pestañas */
+.tabbar button { min-width: 0; }
+.tabbar button span { white-space: nowrap; font-size: 10.5px; }

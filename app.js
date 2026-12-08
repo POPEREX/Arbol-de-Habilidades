@@ -48,7 +48,9 @@ function seed() {
     areas: AREAS_INICIALES.map(a => ({ ...a, groups: [...(a.groups || [])] })),
     goals: EJERCICIO_INICIAL.map(newWeeklyGoal),
     // Registro de marcas: { id, g: metaId, t: temaId|null, d: 'AAAA-MM-DD', ts }
-    log: []
+    log: [],
+    // Sueños: { id, name, pillar, date, note, steps: [{ id, text, done }], achieved, created }
+    dreams: []
   };
 }
 
@@ -101,6 +103,7 @@ function migrate(d) {
     g.topics = Array.isArray(g.topics) ? g.topics : [];
     if (!d.areas.some(a => a.name === g.area)) d.areas.push({ name: g.area, pillar: defaultPillar[g.area] || 'conocimiento', groups: [] });
   }
+  d.dreams = Array.isArray(d.dreams) ? d.dreams : [];
   d.version = DATA_VERSION;
   return d;
 }
@@ -471,6 +474,22 @@ function foliage(c, f) {
   }).join('');
 }
 
+/** Frutos dorados: uno por cada sueño logrado del pilar (hasta 14 visibles). */
+const nDreams = pid => state.dreams.filter(d => d.achieved && d.pillar === pid).length;
+function fruits(c, pid) {
+  const n = Math.min(14, nDreams(pid));
+  if (!n) return '';
+  const r = rng(c.seed * 7 + 3);
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const a = r() * Math.PI * 2, d = .25 + Math.sqrt(r()) * .55;
+    const x = c.x + Math.cos(a) * c.rx * d, y = c.y + Math.sin(a) * c.ry * d * .9;
+    out += `<g class="fruit" style="--fd:${f1(i * .12)}s"><circle cx="${f1(x)}" cy="${f1(y)}" r="4.6" fill="url(#fruit)"/>
+      <circle cx="${f1(x - 1.4)}" cy="${f1(y - 1.5)}" r="1.3" fill="#fff8dc" opacity=".85"/></g>`;
+  }
+  return out;
+}
+
 function lifeTree(sel) {
   const limbs = PILLARS.map(p => {
     const c = CANOPY[p.id];
@@ -485,11 +504,11 @@ function lifeTree(sel) {
     const ly = c.y + c.ry * .85 + 16;
     return `<g class="canopy ${p.id === sel ? 'sel' : ''}" data-act="pillar" data-p="${p.id}" style="--pc:${p.color};--i:${i}" role="button" aria-label="${p.name} ${pct(f)}%">
       <ellipse cx="${c.x}" cy="${c.y + 4}" rx="${c.rx * .95}" ry="${c.ry * .85}" class="shade" filter="url(#soft)"/>
-      <g class="leaves">${foliage(c, f)}</g>
+      <g class="leaves">${foliage(c, f)}${fruits(c, p.id)}</g>
       <ellipse cx="${c.x}" cy="${c.y}" rx="20" ry="18" class="halo" filter="url(#soft)"/>
       <text x="${c.x}" y="${c.y + 8}" class="emoji">${p.icon}</text>
       <text x="${c.x}" y="${ly}" class="cname">${p.name}</text>
-      <text x="${c.x}" y="${ly + 14}" class="cpct">${pct(f)}%</text>
+      <text x="${c.x}" y="${ly + 14}" class="cpct">${pct(f)}%${nDreams(p.id) ? ` · ${nDreams(p.id)} ✦` : ''}</text>
     </g>`;
   }).join('');
 
@@ -502,6 +521,7 @@ function lifeTree(sel) {
       <linearGradient id="moss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7f40"/><stop offset="1" stop-color="#123222" stop-opacity="0"/></linearGradient>
       <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
       <path id="leaf" d="M0,0 C4.5,-3 4.5,-9 0,-13 C-4.5,-9 -4.5,-3 0,0Z"/>
+      <radialGradient id="fruit" cx=".35" cy=".35"><stop offset="0" stop-color="#ffe9a3"/><stop offset=".6" stop-color="#f0c75e"/><stop offset="1" stop-color="#b9861f"/></radialGradient>
     </defs>
     <ellipse cx="180" cy="140" rx="175" ry="135" fill="url(#mist)"/>
     <path class="ground" fill="url(#moss)" d="M6,300 C60,280 120,282 180,284 C240,282 300,280 354,300 Z"/>
@@ -711,7 +731,13 @@ function sheetGoal(g) {
 
 /* ===================== Pantalla: Metas ===================== */
 function renderMetas() {
-  $('#subtitle').textContent = 'Crear, editar y borrar';
+  $('#subtitle').textContent = metasSeg === 'suenos' ? 'Cosas que quiero lograr' : 'Hábitos: crear, editar y borrar';
+  const seg = `<div class="seg">
+      <button class="${metasSeg === 'habitos' ? 'sel' : ''}" data-act="metas-seg" data-seg="habitos">Hábitos</button>
+      <button class="${metasSeg === 'suenos' ? 'sel' : ''}" data-act="metas-seg" data-seg="suenos">Sueños ✦</button>
+    </div>`;
+  if (metasSeg === 'suenos') return seg + renderDreams();
+
   const list = PILLARS.map(P => {
     const areas = state.areas.filter(a => a.pillar === P.id && goalsInArea(a.name).length);
     if (!areas.length) return '';
@@ -734,6 +760,14 @@ function renderMetas() {
       }).join('')}`).join('');
   }).join('');
 
+  return `${seg}
+    <button class="btn primary block" data-act="new">+ Nuevo hábito</button>
+    ${list || '<p class="empty muted">No hay metas.</p>'}`;
+}
+
+/* ===================== Pantalla: Ajustes ===================== */
+function renderAjustes() {
+  $('#subtitle').textContent = 'Apariencia, áreas y copia de seguridad';
   const areasHtml = PILLARS.map(P => `
     <div class="small muted" style="margin:8px 0 4px">${P.icon} ${P.name}</div>
     <div class="row wrap">${state.areas.filter(a => a.pillar === P.id).map(a => `
@@ -741,10 +775,15 @@ function renderMetas() {
         ${AREAS_INICIALES.some(x => x.name === a.name) || goalsInArea(a.name).length ? '' :
           `<button class="btn danger sm" style="padding:0 2px" data-act="del-area" data-area="${esc(a.name)}" aria-label="Borrar área">×</button>`}
       </span>`).join('')}</div>`).join('');
+  const achieved = state.dreams.filter(d => d.achieved).length;
 
   return `
-    <button class="btn primary block" data-act="new" style="margin-top:8px">+ Nueva meta</button>
-    ${list || '<p class="empty muted">No hay metas.</p>'}
+    <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Apariencia</div>
+    <section class="card">
+      <div class="seg" style="margin:0">${[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro'], ['blanco', 'Hueso']].map(([k, l]) =>
+        `<button class="${(localStorage.getItem('metas.tema') || 'auto') === k ? 'sel' : ''}" data-act="theme" data-theme="${k}">${l}</button>`).join('')}</div>
+      <p class="small muted" style="margin:8px 0 0">Automático sigue el modo claro u oscuro del iPhone. Hueso es un tema neutro de tono cálido. El árbol de Progreso conserva sus colores de bosque.</p>
+    </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Áreas</div>
     <section class="card">
       ${areasHtml}
@@ -753,12 +792,7 @@ function renderMetas() {
         <select name="areaPillar">${PILLARS.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select>
         <button class="btn sm" type="submit">Añadir</button>
       </form>
-    </section>
-    <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Apariencia</div>
-    <section class="card">
-      <div class="seg" style="margin:0">${[['auto', 'Automático'], ['claro', 'Claro'], ['oscuro', 'Oscuro'], ['blanco', 'Hueso']].map(([k, l]) =>
-        `<button class="${(localStorage.getItem('metas.tema') || 'auto') === k ? 'sel' : ''}" data-act="theme" data-theme="${k}">${l}</button>`).join('')}</div>
-      <p class="small muted" style="margin:8px 0 0">Automático sigue el modo claro u oscuro del iPhone. Hueso es un tema neutro de tono cálido. El árbol de Progreso conserva sus colores de bosque.</p>
+      <p class="small muted" style="margin:8px 0 0">Las ramas (Universidad, Cursos…) se crean tocando el área en el árbol de Progreso.</p>
     </section>
     <div class="area-title"><span class="dot" style="--c:var(--muted)"></span>Copia de seguridad</div>
     <section class="card">
@@ -768,7 +802,113 @@ function renderMetas() {
         <button class="btn" data-act="import" style="flex:1">Importar copia</button>
       </div>
     </section>
-    <p class="small muted center">${state.log.length} casillas marcadas en total</p>`;
+    <p class="small muted center">${state.log.length} casillas marcadas · ${state.goals.length} hábitos · ${achieved}/${state.dreams.length} sueños logrados</p>`;
+}
+
+/* ===================== Sueños: cosas que quiero lograr ===================== */
+let metasSeg = localStorage.getItem('metas.seg') || 'habitos';
+let dreamFilter = 'pendientes';
+let editingDream = null;
+const dreamById = id => state.dreams.find(d => d.id === id);
+const fmtMonth = k => { const s = parseDay(k).toLocaleDateString('es', { month: 'short', year: 'numeric' }); return s.replace('.', ''); };
+
+function dreamDue(d) {
+  if (!d.date) return '';
+  const days = Math.round((parseDay(d.date) - parseDay(dayKey())) / 86400000);
+  if (d.achieved) return `Meta: ${fmtDay(d.date, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  if (days < 0) return `Fecha pasada (${fmtDay(d.date, { day: 'numeric', month: 'short', year: 'numeric' })})`;
+  if (days === 0) return 'Es hoy';
+  if (days < 60) return `Faltan ${days} día${days === 1 ? '' : 's'}`;
+  return `Para ${fmtMonth(d.date)} · faltan ${Math.round(days / 30)} meses`;
+}
+
+function dreamCard(d) {
+  const P = pillarById(d.pillar);
+  const done = d.steps.filter(s => s.done).length;
+  const f = d.achieved ? 1 : d.steps.length ? done / d.steps.length : 0;
+  return `<section class="card dream ${d.achieved ? 'achieved' : ''}" style="--c:var(--c-${P.id})">
+    <div class="row between" style="align-items:flex-start">
+      <div style="min-width:0">
+        <div class="dream-pillar">${P.icon} ${P.name}</div>
+        <h3>${d.achieved ? '★ ' : ''}${esc(d.name)}</h3>
+      </div>
+      <div class="row" style="flex:none">
+        <button class="btn sm" data-act="dream-edit" data-dream="${d.id}">Editar</button>
+      </div>
+    </div>
+    ${d.note ? `<p class="dream-note">“${esc(d.note)}”</p>` : ''}
+    <div class="small muted">${[d.achieved ? `Logrado el ${fmtDay(d.achieved, { day: 'numeric', month: 'long', year: 'numeric' })}` : '', dreamDue(d)].filter(Boolean).join(' · ')}</div>
+    ${d.steps.length ? `
+      <div class="node-head" style="margin:10px 0 4px">${bar(f)}<span class="node-num">${done}/${d.steps.length}</span></div>
+      <ul class="steps">${d.steps.map(s => `
+        <li><button class="step ${s.done ? 'on' : ''}" data-act="dream-step" data-dream="${d.id}" data-step="${s.id}" ${d.achieved ? 'disabled' : ''}>
+          <span class="step-box">${s.done ? '✓' : ''}</span><span>${esc(s.text)}</span></button></li>`).join('')}
+      </ul>` : ''}
+    ${d.achieved
+      ? `<button class="btn ghost sm" style="margin-top:8px" data-act="dream-unachieve" data-dream="${d.id}">Volver a «por lograr»</button>`
+      : `<button class="btn achieve" data-act="dream-achieve" data-dream="${d.id}">¡Lo logré! ✦</button>`}
+  </section>`;
+}
+
+function renderDreams() {
+  const pending = state.dreams.filter(d => !d.achieved);
+  const achieved = state.dreams.filter(d => d.achieved).sort((a, b) => b.achieved.localeCompare(a.achieved));
+  // Por lograr: primero los que tienen fecha más cercana
+  pending.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  const list = dreamFilter === 'logrados' ? achieved : pending;
+  return `
+    <button class="btn primary block" data-act="dream-new">+ Nuevo sueño</button>
+    <div class="chips-filter">
+      <button class="${dreamFilter === 'pendientes' ? 'sel' : ''}" data-act="dream-filter" data-f="pendientes">Por lograr · ${pending.length}</button>
+      <button class="${dreamFilter === 'logrados' ? 'sel' : ''}" data-act="dream-filter" data-f="logrados">Logrados · ${achieved.length}</button>
+    </div>
+    ${list.length ? list.map(dreamCard).join('') : `<div class="empty muted">${dreamFilter === 'logrados'
+      ? 'Aún no hay sueños logrados.<br>Cada uno que cumplas será un fruto dorado en tu árbol.'
+      : 'Escribe algo que te gustaría lograr: un viaje, terminar la carrera, correr una maratón…<br>Divídelo en pasos y ve tachándolos.'}</div>`}`;
+}
+
+/* ----- Formulario de sueño ----- */
+const dform = $('#dreamForm');
+const ddlg = $('#dreamDlg');
+function openDreamForm(d = null) {
+  editingDream = d ? d.id : null;
+  $('#dreamTitle').textContent = d ? 'Editar sueño' : 'Nuevo sueño';
+  dform.name.value = d ? d.name : '';
+  dform.pillar.innerHTML = PILLARS.map(p => `<option value="${p.id}" ${d && d.pillar === p.id ? 'selected' : ''}>${p.icon} ${p.name}</option>`).join('');
+  dform.date.value = d && d.date ? d.date : '';
+  dform.note.value = d ? d.note : '';
+  dform.steps.value = d ? d.steps.map(s => s.text).join('\n') : '';
+  $('#dreamDelete').style.display = d ? '' : 'none';
+  ddlg.showModal();
+}
+$('#dreamCancel').addEventListener('click', () => ddlg.close());
+$('#dreamDelete').addEventListener('click', () => {
+  const d = dreamById(editingDream);
+  if (!d || !confirm(`¿Borrar el sueño «${d.name}»?`)) return;
+  state.dreams = state.dreams.filter(x => x.id !== d.id);
+  save(); ddlg.close(); render(); toast('Sueño borrado');
+});
+dform.addEventListener('submit', e => {
+  e.preventDefault();
+  const name = dform.name.value.trim();
+  if (!name) return;
+  const old = editingDream ? dreamById(editingDream) : null;
+  const texts = [...new Set(dform.steps.value.split('\n').map(s => s.trim()).filter(Boolean))];
+  // Conserva los pasos ya tachados si mantienen el texto
+  const steps = texts.map(t => old?.steps.find(s => s.text === t) || { id: uid(), text: t, done: false });
+  const fields = { name, pillar: dform.pillar.value, date: dform.date.value || null, note: dform.note.value.trim(), steps };
+  if (old) { Object.assign(old, fields); toast('Sueño actualizado'); }
+  else { state.dreams.push({ id: uid(), created: dayKey(), achieved: null, ...fields }); toast('Sueño guardado ✦'); dreamFilter = 'pendientes'; }
+  save(); ddlg.close(); render();
+});
+
+function celebrate() {
+  const box = document.createElement('div');
+  box.className = 'confetti';
+  box.innerHTML = Array.from({ length: 28 }, (_, i) =>
+    `<i style="left:${(i * 37) % 100}%;--d:${(i % 7) * .08}s;--x:${((i * 53) % 120) - 60}px;--r:${(i * 97) % 360}deg;background:${['#f0c75e', 'var(--c-conocimiento)', 'var(--c-cuerpo)', 'var(--c-social)'][i % 4]}"></i>`).join('');
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 2200);
 }
 
 /* ===================== Pantalla: Estadísticas y seguimiento de hábitos ===================== */
@@ -1192,8 +1332,8 @@ $('#importFile').addEventListener('change', async e => {
 
 /* ===================== Navegación y acciones ===================== */
 let tab = 'hoy';
-const TITLES = { hoy: 'Hoy', progreso: 'Progreso', stats: 'Estadísticas', metas: 'Metas' };
-const RENDER = { hoy: renderHoy, progreso: renderProgreso, stats: renderStats, metas: renderMetas };
+const TITLES = { hoy: 'Hoy', progreso: 'Progreso', stats: 'Estadísticas', metas: 'Metas', ajustes: 'Ajustes' };
+const RENDER = { hoy: renderHoy, progreso: renderProgreso, stats: renderStats, metas: renderMetas, ajustes: renderAjustes };
 
 function render() {
   $('#title').textContent = TITLES[tab];
@@ -1243,7 +1383,7 @@ function handleAction(e) {
     case 'node': openSheet(el.dataset.key); return;
     case 'close-sheet': sheet.close(); return;
     case 'add-here': openForm(null, { area: el.dataset.area, group: el.dataset.group }); return;
-    case 'go-metas': goTab('metas'); return;
+    case 'go-metas': metasSeg = 'habitos'; goTab('metas'); return;
     case 'go-progreso': goTab('progreso'); return;
     case 'new': openForm(); return;
     case 'edit': openForm(g); return;
@@ -1275,6 +1415,23 @@ function handleAction(e) {
     case 'stats-nav': statsOffset = Math.min(0, statsOffset + Number(el.dataset.dir)); break;
     case 'cell': toggleCell(g, el.dataset.day); break;
     case 'theme': setTheme(el.dataset.theme); break;
+    case 'metas-seg': metasSeg = el.dataset.seg; localStorage.setItem('metas.seg', metasSeg); break;
+    case 'dream-new': openDreamForm(); return;
+    case 'dream-edit': openDreamForm(dreamById(el.dataset.dream)); return;
+    case 'dream-filter': dreamFilter = el.dataset.f; break;
+    case 'dream-step': {
+      const st = dreamById(el.dataset.dream).steps.find(x => x.id === el.dataset.step);
+      st.done = !st.done; save(); buzz(); break;
+    }
+    case 'dream-achieve': {
+      const d = dreamById(el.dataset.dream);
+      const left = d.steps.filter(x => !x.done).length;
+      if (left && !confirm(`Aún quedan ${left} paso${left === 1 ? '' : 's'} sin tachar. ¿Marcarlo como logrado igualmente?`)) return;
+      d.achieved = dayKey(); save(); celebrate(); buzz();
+      toast(`¡Lo lograste! «${d.name}» ya es un fruto en tu árbol`);
+      break;
+    }
+    case 'dream-unachieve': dreamById(el.dataset.dream).achieved = null; save(); toast('Vuelve a «por lograr»'); break;
     case 'del-area': state.areas = state.areas.filter(a => a.name !== el.dataset.area); save(); break;
     case 'export': exportData(); return;
     case 'import': $('#importFile').click(); return;

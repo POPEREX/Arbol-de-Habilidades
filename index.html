@@ -28,6 +28,7 @@
     <button data-tab="progreso"><svg class="ico" viewBox="0 0 24 24"><path d="M12 21v-8M12 13c0-3-2-5-5-5 0 3 2 5 5 5zM12 13c0-3.5 2.2-6 5.5-6 0 3.5-2.2 6-5.5 6zM12 9.5C12 6.5 10.5 4 8 3c-.3 2.8 1.3 5.4 4 6.5z"/><path d="M8 21h8"/></svg><span>Progreso</span></button>
     <button data-tab="stats"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg><span>Estadísticas</span></button>
     <button data-tab="metas"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></svg><span>Metas</span></button>
+    <button data-tab="ajustes"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5"/><circle cx="12" cy="12" r="6.2"/></svg><span>Ajustes</span></button>
   </nav>
 
   <dialog id="dlg">
@@ -67,6 +68,34 @@
   </dialog>
 
   <dialog id="sheet" aria-label="Detalle"></dialog>
+
+  <dialog id="dreamDlg">
+    <form id="dreamForm" method="dialog">
+      <h2 id="dreamTitle">Nuevo sueño</h2>
+      <label>¿Qué te gustaría lograr?
+        <input name="name" required maxlength="80" autocomplete="off" placeholder="Ej.: Viajar a Japón, correr una maratón">
+      </label>
+      <label>Pilar
+        <select name="pillar"></select>
+      </label>
+      <label>Fecha objetivo (opcional)
+        <input name="date" type="date">
+      </label>
+      <label>¿Por qué es importante para ti? (opcional)
+        <textarea name="note" rows="2" maxlength="240"></textarea>
+      </label>
+      <label>Pasos para lograrlo (uno por línea, opcional)
+        <textarea name="steps" rows="4" placeholder="Ahorrar para el viaje&#10;Sacar el pasaporte&#10;Comprar los vuelos"></textarea>
+      </label>
+      <div class="row between">
+        <button type="button" class="btn danger" id="dreamDelete">Borrar</button>
+        <div class="row">
+          <button type="button" class="btn ghost" id="dreamCancel">Cancelar</button>
+          <button type="submit" class="btn primary">Guardar</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toast" role="status"></div>
   <div id="tip" role="tooltip"></div>

@@ -17,12 +17,16 @@ Los datos se guardan en `localStorage` del dispositivo.
   - Resumen: casillas del periodo, días activos, racha de días seguidos y % de metas semanales cumplidas.
   - Seguidor de hábitos: una fila por meta y una columna por día; toca una casilla para marcar o desmarcar ese día.
   - Gráficos: casillas por día y pilar (con vista de tabla), total por pilar y tendencia de las últimas 8 semanas.
-- **Metas**: crear, editar y borrar metas y áreas, elegir el tema (Automático, Claro u Oscuro)
-  y exportar o importar una copia (JSON). Temas: Automático, Claro, Oscuro y Hueso (neutro cálido).
+- **Metas**, con dos secciones:
+  - **Hábitos**: crear, editar y borrar las metas de casillas.
+  - **Sueños**: cosas que quieres lograr (un viaje, terminar la carrera…), con pilar, fecha objetivo opcional,
+    el porqué y una lista de pasos para tachar. Al pulsar «¡Lo logré!» el sueño aparece como un fruto dorado
+    en la copa de su pilar en el árbol de la vida.
+- **Ajustes**: tema (Automático, Claro, Oscuro y Hueso), áreas y copia de seguridad (JSON).
 
 ## Paleta
 Fuera del árbol se usa la paleta **Jade Pebble Morning**: `#7B9669`, `#E6E6E6`, `#6C8480`, `#BAC8B1` y `#404E3B`.
 Para los gráficos, cada pilar usa un tono más vivo de la misma familia (azul pizarra, verde salvia y malva piedra),
 validado para daltonismo y contraste. El árbol de Progreso conserva su paleta de bosque (Arashiyama).
 
-Para publicar una actualización, sube la versión en `sw.js` (`metas-v8` → `metas-v9`).
+Para publicar una actualización, sube la versión en `sw.js` (`metas-v9` → `metas-v10`).
