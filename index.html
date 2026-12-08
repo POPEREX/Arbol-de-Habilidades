@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Metas</title>
+  <meta name="theme-color" content="#0f766e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Metas">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="title">Hoy</h1>
+    <p id="subtitle" class="muted"></p>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <nav class="tabbar" aria-label="Secciones">
+    <button data-tab="hoy" class="active"><span class="ico">✓</span><span>Hoy</span></button>
+    <button data-tab="progreso"><span class="ico">▤</span><span>Progreso</span></button>
+    <button data-tab="metas"><span class="ico">✎</span><span>Metas</span></button>
+  </nav>
+
+  <dialog id="dlg">
+    <form id="goalForm" method="dialog">
+      <h2 id="dlgTitle">Nueva meta</h2>
+      <label>Nombre
+        <input name="name" required maxlength="60" autocomplete="off">
+      </label>
+      <label>Área
+        <select name="area"></select>
+      </label>
+      <label>Tipo
+        <select name="type">
+          <option value="acumulada">Acumulada (no se reinicia)</option>
+          <option value="semanal">Semanal (reinicia el lunes)</option>
+        </select>
+      </label>
+      <label><span id="totalLabel">Total de casillas</span>
+        <input name="total" type="number" min="1" max="200" required inputmode="numeric">
+      </label>
+      <label id="topicsWrap">Temas en orden (uno por línea, opcional)
+        <textarea name="topics" rows="5" placeholder="Si añades temas, cada uno tiene su barra y se desbloquean en orden."></textarea>
+      </label>
+      <p class="hint muted" id="unitHint"></p>
+      <div class="row end">
+        <button type="button" class="btn ghost" id="cancelBtn">Cancelar</button>
+        <button type="submit" class="btn primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status"></div>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+  <script src="app.js"></script>
+</body>
+</html>
