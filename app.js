@@ -6,9 +6,10 @@ const DATA_VERSION = 2;
 
 // Los tres pilares del árbol
 const PILLARS = [
-  { id: 'conocimiento', name: 'Conocimiento', icon: '🧠', color: '#38bdf8' },
-  { id: 'cuerpo',       name: 'Cuerpo',       icon: '💪', color: '#fb923c' },
-  { id: 'social',       name: 'Social',       icon: '🫂', color: '#f472b6' }
+  // Paleta inspirada en el bosque de bambú de Arashiyama
+  { id: 'conocimiento', name: 'Conocimiento', icon: '🧠', color: '#6cc4a1' },  // jade
+  { id: 'cuerpo',       name: 'Cuerpo',       icon: '💪', color: '#a9cf5b' },  // bambú
+  { id: 'social',       name: 'Social',       icon: '🫂', color: '#e3d77e' }   // hoja al sol
 ];
 const AREAS_INICIALES = [
   { name: 'Estudio',      pillar: 'conocimiento' },
@@ -360,23 +361,87 @@ function nodeInfo(n) {
     sub: g.type === 'semanal' ? 'esta semana' : t ? t.name : `${pct(f)}%` };
 }
 
-const NODE_SIZE = { pillar: 74, area: 60, group: 44, goal: 56, add: 42 };
-const COL = 88, ROW = 128, PADX = 6, TOP = 46;
+const NODE_SIZE = { pillar: 70, area: 60, group: 44, goal: 56, add: 42 };
+const COL = 88, ROW = 128, PADX = 6, TOP = 64;
 const LABEL_H = 38;   // las ramas salen por debajo del nombre del nodo
 
-function renderProgreso() {
-  $('#subtitle').textContent = 'Árbol de habilidades';
-  const P = pillarById(pillarSel);
+// Animación pendiente: 'intro' al entrar en Progreso, 'branch' al cambiar de pilar
+let progAnim = null;
 
-  const tabs = PILLARS.map(p => {
+/* ---------- Árbol de la vida (ilustración superior) ---------- */
+const CANOPY = {
+  conocimiento: { x: 78,  y: 104, branch: 'M176,170 C150,150 112,142 84,118' },
+  cuerpo:       { x: 180, y: 64,  branch: 'M180,168 C181,135 179,112 180,90' },
+  social:       { x: 282, y: 104, branch: 'M184,170 C210,150 248,142 276,118' }
+};
+// Hojas de cada copa: [dx, dy, radio, tono]
+const LEAVES = [
+  [0, 18, 24, 0], [-34, 8, 20, 0], [34, 8, 20, 0], [-22, -16, 22, 1], [22, -16, 22, 1],
+  [-42, -10, 15, 2], [42, -10, 15, 2], [0, -30, 22, 2], [-14, -36, 13, 3], [16, -38, 12, 3], [-30, 24, 12, 1], [30, 24, 12, 1]
+];
+const LEAF_TONES = ['#1d4a2b', '#2f6b3a', 'var(--pc)', '#c9dd8a'];
+
+function lifeTree(sel) {
+  const canopies = PILLARS.map((p, i) => {
+    const c = CANOPY[p.id];
     const f = avg(goalsInPillar(p.id).map(goalFraction));
-    return `<button class="pillar-tab ${p.id === P.id ? 'sel' : ''}" data-act="pillar" data-p="${p.id}" style="--pc:${p.color}">
-      <span class="emblem">${ring(f, 52)}<span>${p.icon}</span></span>
-      <span class="pt-name">${p.name}</span><span class="pt-pct">${pct(f)}%</span>
-    </button>`;
+    const r = 27, C = 2 * Math.PI * r;
+    const leaves = LEAVES.map(([dx, dy, rr, t]) =>
+      `<circle cx="${c.x + dx}" cy="${c.y + dy}" r="${rr}" fill="${LEAF_TONES[t]}" fill-opacity="${t === 2 ? .8 : t === 3 ? .75 : .95}"/>`).join('');
+    return `<g class="canopy ${p.id === sel ? 'sel' : ''}" data-act="pillar" data-p="${p.id}" style="--pc:${p.color};--i:${i}" role="button" aria-label="${p.name}">
+      <g class="leaves">${leaves}</g>
+      <circle cx="${c.x}" cy="${c.y}" r="${r}" class="emblem-bg"/>
+      <circle cx="${c.x}" cy="${c.y}" r="${r}" class="ring-track"/>
+      <circle cx="${c.x}" cy="${c.y}" r="${r}" class="ring-val" transform="rotate(-90 ${c.x} ${c.y})"
+        stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - f)).toFixed(1)}"/>
+      <text x="${c.x}" y="${c.y + 8}" class="emoji">${p.icon}</text>
+      <text x="${c.x}" y="${c.y + 52}" class="cname">${p.name}</text>
+      <text x="${c.x}" y="${c.y + 66}" class="cpct">${pct(f)}%</text>
+    </g>`;
   }).join('');
+  const branches = PILLARS.map(p => `
+    <path d="${CANOPY[p.id].branch}" class="branch"/>
+    <path d="${CANOPY[p.id].branch}" pathLength="1" class="sap ${p.id === sel ? 'sel' : ''}" style="--pc:${p.color}"/>`).join('');
+  return `<svg class="life" viewBox="0 0 360 280" role="group" aria-label="Árbol de la vida">
+    <defs>
+      <linearGradient id="bark" x1="0" x2="1"><stop offset="0" stop-color="#3b2c20"/><stop offset=".5" stop-color="#6b5340"/><stop offset="1" stop-color="#3b2c20"/></linearGradient>
+      <radialGradient id="glow"><stop offset="0" stop-color="#d6e6a3" stop-opacity=".35"/><stop offset="1" stop-color="#d6e6a3" stop-opacity="0"/></radialGradient>
+    </defs>
+    <ellipse cx="180" cy="150" rx="170" ry="130" fill="url(#glow)"/>
+    <g class="roots">
+      <ellipse cx="180" cy="266" rx="130" ry="9" fill="#1d4a2b" opacity=".7"/>
+      <path d="M172,258 C160,266 140,268 112,272 M176,260 C170,270 160,274 150,278 M188,258 C200,266 222,268 250,272 M184,260 C190,270 202,274 212,278"/>
+    </g>
+    <path class="trunk" fill="url(#bark)" d="M164,266 C170,232 168,200 172,168 L188,168 C192,200 190,232 196,266 Z"/>
+    <g class="branches">${branches}
+      <path d="M118,140 C112,130 104,128 96,130" class="twig"/><path d="M242,140 C248,130 256,128 264,130" class="twig"/>
+    </g>
+    ${canopies}
+  </svg>`;
+}
 
-  // Construcción y posicionado del árbol (raíz arriba, ramas hacia abajo)
+/* ---------- Fondo de bosque de bambú ---------- */
+function bambooBg() {
+  // Tallos deterministas: [x %, ancho, opacidad]
+  const stalks = [[4, 14, .35], [13, 9, .22], [22, 16, .3], [36, 8, .18], [61, 10, .2], [74, 15, .32], [86, 9, .22], [95, 13, .34]];
+  const s = stalks.map(([x, w, o]) => {
+    let nodes = '';
+    for (let y = 60 + (x * 7) % 90; y < 2000; y += 150) nodes += `<rect x="${x * 10 - 2}" y="${y}" width="${w + 4}" height="4" rx="2" fill="#0a1d12"/>`;
+    return `<g opacity="${o}"><rect x="${x * 10}" y="0" width="${w}" height="2000" fill="#2f6b3a"/>${nodes}</g>`;
+  }).join('');
+  return `<svg class="bamboo" viewBox="0 0 1000 2000" preserveAspectRatio="none" aria-hidden="true">${s}</svg>`;
+}
+const fallingLeaves = () => [8, 27, 46, 63, 81, 92].map((x, i) =>
+  `<span class="fall-leaf" style="left:${x}%;--dur:${14 + i * 3}s;--delay:${-i * 4.3}s;--sway:${i % 2 ? 26 : -22}px"></span>`).join('');
+
+/* ---------- Pantalla Progreso ---------- */
+function renderProgreso() {
+  $('#subtitle').textContent = 'Árbol de la vida';
+  const P = pillarById(pillarSel);
+  const anim = progAnim; progAnim = null;
+  const base = anim === 'intro' ? 1.15 : .35;   // segundos antes de que crezca el árbol del pilar
+
+  // Construcción y posicionado del árbol del pilar (raíz arriba, ramas hacia abajo)
   const root = buildTree(P.id);
   treeIndex = new Map();
   let leaf = 0, maxDepth = 0;
@@ -390,8 +455,12 @@ function renderProgreso() {
   const H = TOP + maxDepth * ROW + 96;
   const cx = n => PADX + n.x * COL + COL / 2;
   const cy = n => TOP + n.depth * ROW;
+  const STEP = .17;
 
-  let edges = '', nodes = '';
+  // Liana que baja desde la copa elegida hasta la raíz del pilar
+  let edges = `<path d="M${cx(root)},0 C${cx(root) - 8},${TOP * .35} ${cx(root) + 8},${TOP * .6} ${cx(root)},${cy(root) - NODE_SIZE.pillar / 2}"
+    pathLength="1" class="vine" style="--d:${base - .15}s"/>`;
+  let nodes = '';
   for (const n of treeIndex.values()) {
     const info = nodeInfo(n);
     n.info = info;
@@ -400,12 +469,16 @@ function renderProgreso() {
       const x1 = cx(n), y1 = cy(n) + NODE_SIZE[n.kind] / 2 + LABEL_H, x2 = cx(c), y2 = cy(c) - NODE_SIZE[c.kind] / 2;
       const ym = (y1 + y2) / 2;
       const d = `M${x1},${y1} C${x1},${ym} ${x2},${ym} ${x2},${y2}`;
+      const delay = `--d:${(base + (c.depth - 1) * STEP + .05).toFixed(2)}s`;
       const cls = { locked: 'locked', complete: 'done', active: 'lit', open: 'lit', empty: 'dim' }[ci.state];
-      edges += `<path d="${d}" class="edge ${cls}"/>`;
-      if (ci.state === 'active') edges += `<path d="${d}" class="edge flow"/>`;
+      edges += `<path d="${d}" pathLength="1" class="edge bark" style="${delay}"/>`;
+      edges += cls === 'lit' || cls === 'done'
+        ? `<path d="${d}" pathLength="1" class="edge ${cls}" style="${delay}"/>`
+        : `<path d="${d}" class="edge ${cls}" style="${delay}"/>`;
+      if (ci.state === 'active') edges += `<path d="${d}" class="edge flow" style="${delay}"/>`;
     }
     const s = NODE_SIZE[n.kind];
-    nodes += `<button class="sk-node sk-${n.kind} is-${info.state}" style="left:${cx(n)}px;top:${cy(n)}px;--s:${s}px"
+    nodes += `<button class="sk-node sk-${n.kind} is-${info.state}" style="left:${cx(n)}px;top:${cy(n)}px;--s:${s}px;--d:${(base + n.depth * STEP).toFixed(2)}s"
         data-act="node" data-key="${esc(n.key)}" aria-label="${esc(info.label)}">
       <span class="sk-orb">${n.kind === 'group' || n.kind === 'add' ? '' : ring(info.f, s)}<span class="sk-ico ${info.text ? 'txt' : ''}">${esc(info.icon)}</span></span>
       <span class="sk-label">${esc(info.label)}</span>
@@ -413,8 +486,12 @@ function renderProgreso() {
     </button>`;
   }
 
-  return `<div class="skill" style="--pc:${P.color}">
-    <div class="pillar-tabs">${tabs}</div>
+  return `<div class="skill ${anim ? 'anim anim-' + anim : ''}" style="--pc:${P.color}">
+    ${bambooBg()}
+    <div class="rays" aria-hidden="true"></div>
+    ${fallingLeaves()}
+    ${lifeTree(P.id)}
+    <p class="hint-life">Toca una copa para abrir su rama</p>
     <div class="tree-scroll" id="treeScroll">
       <div class="tree-canvas" style="width:${W}px;height:${H}px">
         <svg width="${W}" height="${H}" aria-hidden="true">${edges}</svg>
@@ -740,7 +817,10 @@ function render() {
   if (sheet.open) renderSheet();
 }
 
-function goTab(t) { tab = t; render(); window.scrollTo(0, 0); }
+function goTab(t) {
+  if (t === 'progreso' && tab !== 'progreso') progAnim = 'intro';
+  tab = t; render(); window.scrollTo(0, 0);
+}
 
 document.querySelector('.tabbar').addEventListener('click', e => {
   const b = e.target.closest('button[data-tab]');
@@ -768,7 +848,9 @@ function handleAction(e) {
     }
     case 'master-goal': g.mastered = dayKey(); save(); unlockToast(g); break;
     case 'unmaster-goal': g.mastered = null; save(); toast('La meta vuelve a estar activa'); break;
-    case 'pillar': pillarSel = el.dataset.p; localStorage.setItem('metas.pilar', pillarSel); break;
+    case 'pillar':
+      if (pillarSel !== el.dataset.p) progAnim = 'branch';
+      pillarSel = el.dataset.p; localStorage.setItem('metas.pilar', pillarSel); buzz(); break;
     case 'node': openSheet(el.dataset.key); return;
     case 'close-sheet': sheet.close(); return;
     case 'add-here': openForm(null, { area: el.dataset.area, group: el.dataset.group }); return;

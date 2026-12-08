@@ -21,4 +21,4 @@ Los datos se guardan en `localStorage` del dispositivo.
 - Una meta acumulada se completa cuando la marcas como dominada (si tiene temas, cuando todos están dominados).
   Entonces se desbloquean las metas que la requieren.
 
-Para publicar una actualización, sube la versión en `sw.js` (`metas-v2` → `metas-v3`).
+Para publicar una actualización, sube la versión en `sw.js` (`metas-v3` → `metas-v4`).
