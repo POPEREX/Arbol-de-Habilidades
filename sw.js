@@ -1,5 +1,5 @@
 // Cambia la versión cada vez que publiques cambios para que el iPhone los descargue.
-const CACHE = 'metas-v5';
+const CACHE = 'metas-v6';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'

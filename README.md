@@ -21,14 +21,8 @@ Los datos se guardan en `localStorage` del dispositivo.
   y exportar o importar una copia (JSON).
 
 ## Paleta
-Fuera del árbol se usa Amaranto `#E63746`, Menta `#F2FAEF`, Isla Acuática `#A7DADC`,
-Wedgewood `#447A9C` y Cello `#1D3658`. El árbol de Progreso conserva su paleta de bosque (Arashiyama).
+Fuera del árbol se usa la paleta **Jade Pebble Morning**: `#7B9669`, `#E6E6E6`, `#6C8480`, `#BAC8B1` y `#404E3B`.
+Para los gráficos, cada pilar usa un tono más vivo de la misma familia (azul pizarra, verde salvia y malva piedra),
+validado para daltonismo y contraste. El árbol de Progreso conserva su paleta de bosque (Arashiyama).
 
-## Reglas
-- **Aprendizaje**: 1 casilla = 1 bloque de 50 min, acumulada. Los temas se desbloquean en orden al marcar el anterior como «dominado» con la barra llena.
-- **Lectura**: 1 casilla = 1 capítulo, acumulada.
-- **Ejercicio**: 1 casilla = 1 sesión, semanal. Se reinicia el lunes y guarda el historial.
-- Una meta acumulada se completa cuando la marcas como dominada (si tiene temas, cuando todos están dominados).
-  Entonces se desbloquean las metas que la requieren.
-
-Para publicar una actualización, sube la versión en `sw.js` (`metas-v5` → `metas-v6`).
+Para publicar una actualización, sube la versión en `sw.js` (`metas-v6` → `metas-v7`).

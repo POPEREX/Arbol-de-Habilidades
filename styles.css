@@ -1,48 +1,49 @@
-/* ===================== Tema (paleta Amaranto · Menta · Isla Acuática · Wedgewood · Cello) =====================
+/* ===================== Tema · paleta Jade Pebble Morning =====================
+   #7B9669 salvia · #E6E6E6 gris niebla · #6C8480 gris azulado · #BAC8B1 salvia pálido · #404E3B oliva
    El árbol de la pestaña Progreso conserva su propia paleta de bosque. */
 :root {
-  --bg: #F2FAEF;          /* Menta */
-  --card: #ffffff;
-  --text: #1D3658;        /* Cello */
-  --muted: #557089;
-  --line: #d4e9e8;
-  --accent: #447A9C;      /* Wedgewood */
-  --accent-soft: #dff0f0; /* Isla Acuática suave */
-  --strong: #1D3658;      /* botón principal */
-  --on-strong: #F2FAEF;
-  --hot: #E63746;         /* Amaranto */
-  --danger: #E63746;
+  --bg: #E6E6E6;
+  --card: #F7F8F5;
+  --text: #404E3B;
+  --muted: #5A6B66;
+  --line: #D3DACE;
+  --accent: #5F7773;      /* #6C8480 un poco más oscuro para leerse bien como texto */
+  --accent-soft: #DCE4D6;
+  --strong: #404E3B;      /* botón principal */
+  --on-strong: #F7F8F5;
+  --hot: #5E7F4C;         /* pestaña activa y día de hoy */
+  --danger: #A4524A;
   /* Un color por pilar (validados para daltonismo y contraste) */
-  --c-conocimiento: #2B74A6;
-  --c-cuerpo: #E63746;
-  --c-social: #14A0A6;
+  --c-conocimiento: #2C76AE;
+  --c-cuerpo: #5E9A42;
+  --c-social: #9A5E8E;
   --box: 34px;
   --radius: 14px;
   color-scheme: light;
 }
 :root[data-theme="oscuro"] {
-  --bg: #132840;
-  --card: #1D3658;        /* Cello */
-  --text: #F2FAEF;        /* Menta */
-  --muted: #9fc3cb;
-  --line: #2d4d74;
-  --accent: #A7DADC;      /* Isla Acuática */
-  --accent-soft: #26476d;
-  --strong: #A7DADC;
-  --on-strong: #1D3658;
-  --hot: #F25F6C;
-  --danger: #F25F6C;
-  --c-conocimiento: #4C97DB;
-  --c-cuerpo: #F25F6C;
-  --c-social: #1FB2B6;
+  --bg: #20281E;
+  --card: #2B3528;
+  --text: #E6E6E6;
+  --muted: #BAC8B1;
+  --line: #404E3B;
+  --accent: #BAC8B1;
+  --accent-soft: #3A4735;
+  --strong: #BAC8B1;
+  --on-strong: #2B3528;
+  --hot: #9DB88A;
+  --danger: #D98A7E;
+  --c-conocimiento: #4F97D6;
+  --c-cuerpo: #6FAA4F;
+  --c-social: #BF78B0;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] {
-    --bg: #132840; --card: #1D3658; --text: #F2FAEF; --muted: #9fc3cb; --line: #2d4d74;
-    --accent: #A7DADC; --accent-soft: #26476d; --strong: #A7DADC; --on-strong: #1D3658;
-    --hot: #F25F6C; --danger: #F25F6C;
-    --c-conocimiento: #4C97DB; --c-cuerpo: #F25F6C; --c-social: #1FB2B6;
+    --bg: #20281E; --card: #2B3528; --text: #E6E6E6; --muted: #BAC8B1; --line: #404E3B;
+    --accent: #BAC8B1; --accent-soft: #3A4735; --strong: #BAC8B1; --on-strong: #2B3528;
+    --hot: #9DB88A; --danger: #D98A7E;
+    --c-conocimiento: #4F97D6; --c-cuerpo: #6FAA4F; --c-social: #BF78B0;
     color-scheme: dark;
   }
 }
@@ -411,7 +412,7 @@ dialog#dlg { max-height: calc(100vh - 40px - env(safe-area-inset-top)); overflow
   background: var(--accent-soft); border-radius: 12px; }
 .seg button { border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 600;
   padding: 8px 6px; border-radius: 9px; cursor: pointer; }
-.seg button.sel { background: var(--card); box-shadow: 0 1px 3px rgba(29,54,88,.18); color: var(--text); }
+.seg button.sel { background: var(--card); box-shadow: 0 1px 3px rgba(64,78,59,.2); color: var(--text); }
 .period-nav { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }
 .period-nav b { font-size: 16px; }
 .period-nav .btn { min-width: 40px; font-size: 18px; }
@@ -488,6 +489,6 @@ dialog#dlg { max-height: calc(100vh - 40px - env(safe-area-inset-top)); overflow
 
 #tip { position: fixed; z-index: 30; pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s;
   background: var(--strong); color: var(--on-strong); border-radius: 10px; padding: 8px 10px; font-size: 12.5px;
-  display: flex; flex-direction: column; gap: 1px; box-shadow: 0 6px 18px rgba(29,54,88,.3); max-width: 240px; }
+  display: flex; flex-direction: column; gap: 1px; box-shadow: 0 6px 18px rgba(64,78,59,.3); max-width: 240px; }
 #tip.show { opacity: 1; transform: none; }
 #tip b { font-size: 13px; margin-bottom: 2px; }
